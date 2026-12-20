@@ -103,7 +103,7 @@ export default function Home() {
           <View style={s.activeRoute}>
             <View style={s.compactPlace}><View style={s.startDot}/><Text style={s.compactPlaceText}>{ride.origin}</Text></View>
             <View style={s.routeConnector}/>
-            <View style={s.compactPlace}><View style={s.endDot}/><Text style={s.compactPlaceText}>{ride.destination}</Text></View>
+            <View style={s.compactPlace}><View style={s.endDot}/><Text style={s.compactPlaceText}>{ride.destinationAddress}</Text></View>
           </View>
           <View style={s.actions}>
             <Pressable style={[s.reject, { height: 46 }]} onPress={() => router.push({ pathname: "/destino", params: { id: ride.id } })}><Text style={s.activeButtonText}>Ver destino</Text></Pressable>
