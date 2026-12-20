@@ -1,5 +1,39 @@
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { UnconfiguredAuth } from "../src/UnconfiguredAuth";
+import React, { useEffect, useState } from "react";
+import { useAuth, useSignIn } from "@clerk/expo";
 import { useRouter } from "expo-router";
-export default function Login(){const r=useRouter();const [email,setEmail]=useState("");const [password,setPassword]=useState("");return <View style={s.page}><Text style={s.title}>Entrar</Text><Text style={s.subtitle}>Acesse sua conta de motorista</Text><TextInput style={s.input} placeholder="E-mail" keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail}/><TextInput style={s.input} placeholder="Senha" secureTextEntry value={password} onChangeText={setPassword}/><Pressable style={s.button} onPress={()=>r.replace("/(tabs)")}><Text style={s.buttonText}>Entrar</Text></Pressable><Pressable onPress={()=>r.push("/cadastro")}><Text style={s.link}>Ainda não tem conta? Cadastre-se</Text></Pressable><Pressable style={s.demo} onPress={()=>r.replace("/(tabs)")}><Text style={s.demoText}>Explorar demonstração</Text></Pressable></View>}
-const s=StyleSheet.create({page:{flex:1,justifyContent:"center",padding:24,backgroundColor:"#F8F8F6",gap:12},title:{fontSize:31,fontWeight:"900",color:"#111"},subtitle:{fontSize:15,color:"#555",marginBottom:12},input:{height:52,paddingHorizontal:14,borderWidth:1,borderColor:"#BBB",borderRadius:11,backgroundColor:"white",fontSize:16},button:{height:50,alignItems:"center",justifyContent:"center",backgroundColor:"#C7F20B",borderWidth:2,borderColor:"#111",borderRadius:11,marginTop:5},buttonText:{fontSize:17,fontWeight:"900",color:"#111"},link:{textAlign:"center",color:"#111",fontWeight:"700",padding:8},demo:{alignItems:"center",padding:11},demoText:{fontWeight:"700",color:"#444"}});
+import { AuthForm, AuthLink, Field, errorMessage } from "../src/AuthForm";
+import { clerkKey } from "../src/auth";
+
+export default function Login() {
+  return clerkKey ? <LiveLogin/> : <UnavailableLogin/>;
+}
+function UnavailableLogin() { return <UnconfiguredAuth/>; }
+function LiveLogin() {
+  const { signIn, fetchStatus } = useSignIn();
+  const { isLoaded, isSignedIn } = useAuth();
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string>();
+  useEffect(() => { if (isLoaded && isSignedIn) router.replace("/(tabs)"); }, [isLoaded, isSignedIn, router]);
+  async function submit() {
+    if (!email.trim() || !password) return setError("Informe e-mail e senha.");
+    setError(undefined);
+    try {
+      const result = await signIn.password({ identifier: email.trim(), password });
+      if (result.error) return setError(errorMessage(result.error));
+      if (signIn.status !== "complete") return setError("Sua conta exige uma etapa adicional de verificação. Verifique as opções de acesso no Clerk.");
+      await signIn.finalize({ navigate: ({ session }) => {
+        if (session?.currentTask) { setError("Existe uma tarefa pendente nesta sessão."); return; }
+        router.replace("/(tabs)");
+      }});
+    } catch (e) { setError(errorMessage(e)); }
+  }
+  return <AuthForm title="Entrar" subtitle="Acesse sua conta de motorista" error={error} busy={fetchStatus === "fetching"}
+    action="Entrar" onAction={submit} footer={<AuthLink text="Ainda não tem conta? Cadastre-se" onPress={() => router.push("/cadastro")}/>}>
+    <Field label="E-mail" kind="email" value={email} onChange={setEmail}/>
+    <Field label="Senha" kind="password" value={password} onChange={setPassword}/>
+    <AuthLink text="Esqueci minha senha" onPress={() => router.push("/recuperar")}/>
+  </AuthForm>;
+}
