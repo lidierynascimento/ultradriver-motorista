@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import Svg, { Circle } from "react-native-svg";
@@ -32,16 +32,18 @@ export default function Home() {
   const show = useDriverStore(s => s.showEarnings), toggle = useDriverStore(s => s.toggleEarnings);
   const accepted = useDriverStore(s => s.accepted), accept = useDriverStore(s => s.accept), refuse = useDriverStore(s => s.refuse);
   const [all, setAll] = useState(false);
+  useEffect(() => { if (!online) setAll(false); }, [online]);
   const selectedId = useDriverStore(s => s.selectedId), select = useDriverStore(s => s.select);
-  const refusedIds = useDriverStore(s => s.refusedIds);
-  const available = rideRequests.filter(r => !refusedIds.includes(r.id));
+  const refusedIds = useDriverStore(s => s.refusedIds), completedIds = useDriverStore(s => s.completedIds);
+  const finish = useDriverStore(s => s.finish);
+  const available = rideRequests.filter(r => !refusedIds.includes(r.id) && !completedIds.includes(r.id));
   const ride = available.find(r => r.id === selectedId);
   const values = rideValues(ride?.price ?? "", ride?.distance ?? "");
   const estimatedCost = Math.round(costPerKm * values.km * 100) / 100;
   const estimatedProfit = Math.round((values.amount - estimatedCost) * 100) / 100;
   const responder = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy), onPanResponderRelease: (_, g) => { if (g.dx < -70) { refuse(); Alert.alert("Solicitação recusada"); } } }), [refuse]);
   return <View style={s.page}>
-    <View style={[s.mapWrap, { height: "48%" }]}>
+    <View style={[s.mapWrap, online || accepted ? { height: "48%" } : { flex: 1, height: undefined }]}>
       <MapView style={StyleSheet.absoluteFill} initialRegion={{ latitude: -1.4558, longitude: -48.4902, latitudeDelta: 0.045, longitudeDelta: 0.045 }} showsCompass={false} toolbarEnabled={false}>
         <Marker coordinate={{ latitude: -1.4558, longitude: -48.4902 }} title="Belém" pinColor={green}/>
         <Marker coordinate={{ latitude: -1.449, longitude: -48.486 }} title="Praça da República"/>
@@ -61,10 +63,10 @@ export default function Home() {
         </View>
       </View>
     </View>
-    <View style={s.requests}>
+    {(online || accepted) && <View style={s.requests}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
-      <View style={s.headingRow}><Text style={s.heading}>Solicitações de corridas</Text><Pressable style={s.listSign} onPress={() => setAll(!all)} accessibilityLabel="Abrir lista completa"><List size={22} color="#111" strokeWidth={2.5}/></Pressable></View>
-      {!online ? <Text style={s.detail}>Fique disponível para receber solicitações.</Text> : !ride ? <Text style={s.detail}>Nenhuma solicitação disponível no momento.</Text> : <View style={[s.request, { minHeight: 162, paddingBottom: 10, marginTop: 12, marginBottom: 0 }]} {...responder.panHandlers}>
+      <View style={s.headingRow}><Text style={s.heading}>{accepted ? "Corrida em andamento" : "Solicitações de corridas"}</Text>{!accepted && <Pressable style={s.listSign} onPress={() => setAll(!all)} accessibilityLabel="Abrir lista completa"><List size={22} color="#111" strokeWidth={2.5}/></Pressable>}</View>
+      {!ride ? <Text style={s.detail}>Nenhuma solicitação disponível no momento.</Text> : <View style={[s.request, { minHeight: 162, paddingBottom: 10, marginTop: 12, marginBottom: 0 }]} {...responder.panHandlers}>
         {!accepted ? <>
           <View style={s.popular}><Text style={s.popularText}>★ {ride.category}</Text></View>
           <Text style={[s.reqPrice, { marginTop: 6, marginBottom: 10 }]}>{ride.price}</Text>
@@ -86,11 +88,11 @@ export default function Home() {
             <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
             <Pressable style={s.reject} onPress={() => { refuse(); Alert.alert("Solicitação recusada"); }}><Text style={s.actionText}>Recusar</Text></Pressable>
           </View>
-        </> : <View style={s.accepted}><Text style={s.reqPrice}>Corrida aceita</Text><Text style={s.detail}>{ride.origin} → {ride.destination}</Text><Pressable style={s.reject} onPress={refuse}><Text style={s.actionText}>Voltar às solicitações</Text></Pressable></View>}
+        </> : <View style={s.accepted}><Text style={s.reqPrice}>Corrida em andamento</Text><Text style={s.detail}>{ride.origin} → {ride.destination}</Text><Text style={s.statValue}>{ride.price}</Text><Pressable style={s.accept} onPress={() => Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [{ text: "Cancelar", style: "cancel" }, { text: "Encerrar", onPress: finish }])}><Text style={s.actionText}>Encerrar corrida</Text></Pressable></View>}
       </View>}
       </ScrollView>
-    </View>
-    <Modal visible={all && online} transparent statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setAll(false)}>
+    </View>}
+    <Modal visible={all && online && !accepted} transparent statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setAll(false)}>
       <View style={s.modalBackdrop}>
         <Pressable style={s.modalScrim} accessibilityLabel="Fechar lista de solicitações" onPress={() => setAll(false)}/>
         <View style={[s.sheet, { bottom: sheetBottom }]}>

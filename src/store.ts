@@ -9,19 +9,25 @@ export const rideRequests = [
 
 type DriverState = {
   online: boolean; showEarnings: boolean; accepted: boolean;
-  selectedId: string | null; refusedIds: string[];
+  selectedId: string | null; refusedIds: string[]; completedIds: string[];
   setOnline: (v: boolean) => void; toggleEarnings: () => void;
-  select: (id: string) => void; accept: () => void; refuse: () => void;
+  select: (id: string) => void; accept: () => void; refuse: () => void; finish: () => void;
 };
 export const useDriverStore = create<DriverState>((set) => ({
-  online: true, showEarnings: true, accepted: false, selectedId: "1", refusedIds: [],
+  online: true, showEarnings: true, accepted: false, selectedId: "1", refusedIds: [], completedIds: [],
   setOnline: (online) => set({ online }),
   toggleEarnings: () => set((s) => ({ showEarnings: !s.showEarnings })),
-  select: (selectedId) => set((s) => s.accepted || s.refusedIds.includes(selectedId) ? s : { selectedId }),
+  select: (selectedId) => set((s) => s.accepted || s.refusedIds.includes(selectedId) || s.completedIds.includes(selectedId) ? s : { selectedId }),
   accept: () => set((s) => s.online && s.selectedId ? { accepted: true } : s),
+  finish: () => set((s) => {
+    if (!s.accepted || !s.selectedId) return s;
+    const completedIds = [...s.completedIds, s.selectedId];
+    const next = rideRequests.find(r => !s.refusedIds.includes(r.id) && !completedIds.includes(r.id));
+    return { accepted: false, completedIds, selectedId: next?.id ?? null };
+  }),
   refuse: () => set((s) => {
     const refusedIds = s.accepted ? s.refusedIds : [...s.refusedIds, ...(s.selectedId ? [s.selectedId] : [])];
-    const next = rideRequests.find(r => !refusedIds.includes(r.id));
+    const next = rideRequests.find(r => !refusedIds.includes(r.id) && !s.completedIds.includes(r.id));
     return { accepted: false, refusedIds, selectedId: next?.id ?? null };
   }),
 }));
