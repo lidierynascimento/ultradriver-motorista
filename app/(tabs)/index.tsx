@@ -68,19 +68,19 @@ export default function Home() {
         {!accepted ? <>
           <View style={s.popular}><Text style={s.popularText}>★ {ride.category}</Text></View>
           <Text style={[s.reqPrice, { marginTop: 6, marginBottom: 10 }]}>{ride.price}</Text>
-          <View style={s.routeInfo}>
-            <View style={s.placeLine}><View style={s.startDot}/><Text style={s.place}>{ride.origin}</Text></View>
-            <View style={s.routeConnector}/>
-            <View style={s.placeLine}><View style={s.endDot}/><Text style={s.place}>{ride.destination}</Text></View>
-          </View>
-          <View style={s.moduleRow}>
-            <View style={s.module}><Navigation size={17} color="#111"/><Text style={s.moduleLabel}>Distância</Text><Text style={s.moduleValue}>{ride.distance}</Text></View>
-            <View style={s.module}><Clock3 size={17} color="#111"/><Text style={s.moduleLabel}>Tempo</Text><Text style={s.moduleValue}>{ride.duration}</Text></View>
-            <View style={s.module}><Coins size={17} color="#111"/><Text style={s.moduleLabel}>Ganho/km</Text><Text style={s.moduleValue}>{values.km ? brl(values.amount / values.km) : "—"}</Text></View>
-          </View>
-          <View style={s.moduleRow}>
-            <View style={s.module}><Wallet size={17} color="#111"/><Text style={s.moduleLabel}>Despesa estimada</Text><Text style={s.moduleValue}>{brl(estimatedCost)}</Text></View>
-            <View style={[s.module, { backgroundColor: "#F2F8D6", borderColor: "#91AB12" }]}><TrendingUp size={17} color="#648000"/><Text style={s.moduleLabel}>Lucro estimado</Text><Text style={[s.moduleValue, { color: "#648000" }]}>{brl(estimatedProfit)}</Text></View>
+          <View style={s.routeMetricsRow}>
+            <View style={s.compactRoute}>
+              <View style={s.compactPlace}><View style={s.startDot}/><Text style={s.compactPlaceText}>{ride.origin}</Text></View>
+              <View style={s.routeConnector}/>
+              <View style={s.compactPlace}><View style={s.endDot}/><Text style={s.compactPlaceText}>{ride.destination}</Text></View>
+            </View>
+            <View style={s.compactGrid}>
+              <MiniMetric icon={<Navigation size={12} color="#111"/>} label="Km" value={ride.distance}/>
+              <MiniMetric icon={<Clock3 size={12} color="#111"/>} label="Tempo" value={ride.duration}/>
+              <MiniMetric icon={<Coins size={12} color="#111"/>} label="Ganho/km" value={values.km ? brl(values.amount / values.km) : "—"}/>
+              <MiniMetric icon={<Wallet size={12} color="#111"/>} label="Despesa" value={brl(estimatedCost)}/>
+              <MiniMetric icon={<TrendingUp size={12} color="#648000"/>} label="Lucro" value={brl(estimatedProfit)} profit/>
+            </View>
           </View>
           <View style={[s.actions, { marginTop: 14 }]}>
             <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
@@ -118,6 +118,12 @@ export default function Home() {
     </Modal>
   </View>;
 }
+function MiniMetric({ icon, label, value, profit = false }: { icon: React.ReactNode; label: string; value: string; profit?: boolean }) {
+  return <View style={[s.miniMetric, profit && s.miniProfit]} accessibilityLabel={label + ": " + value}>
+    <View style={s.miniHeader}>{icon}<Text style={s.miniLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text></View>
+    <Text style={[s.miniValue, profit && { color: "#648000" }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+  </View>;
+}
 function GoalRing({ percent, visible }: { percent: number; visible: boolean }) {
   const radius = 16;
   const circumference = 2 * Math.PI * radius;
@@ -134,6 +140,16 @@ function GoalRing({ percent, visible }: { percent: number; visible: boolean }) {
   </View>;
 }
 const s = StyleSheet.create({
+  routeMetricsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  compactRoute: { flex: 0.85, minWidth: 0 },
+  compactPlace: { flexDirection: "row", alignItems: "flex-start", gap: 5 },
+  compactPlaceText: { flex: 1, fontSize: 13, fontWeight: "700", color: "#111" },
+  compactGrid: { flex: 1.5, flexDirection: "row", flexWrap: "wrap", gap: 3 },
+  miniMetric: { width: "31.5%", minHeight: 37, borderRadius: 6, borderWidth: 1, borderColor: "#D5D5D5", backgroundColor: "#FAFAF8", paddingHorizontal: 3, paddingVertical: 3, justifyContent: "center", gap: 2 },
+  miniProfit: { backgroundColor: "#F2F8D6", borderColor: "#91AB12" },
+  miniHeader: { flexDirection: "row", alignItems: "center", gap: 2 },
+  miniLabel: { flexShrink: 1, fontSize: 9, fontWeight: "700", color: "#444" },
+  miniValue: { fontSize: 11, fontWeight: "900", color: "#111" },
   moduleRow: { flexDirection: "row", gap: 7, marginTop: 8 },
   module: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: "#D4D4D4", borderRadius: 9, padding: 7, gap: 2, backgroundColor: "#FAFAF8" },
   moduleLabel: { fontSize: 11, color: "#444", fontWeight: "600" },
