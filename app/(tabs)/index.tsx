@@ -91,7 +91,25 @@ export default function Home() {
             <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
             <Pressable style={s.reject} onPress={() => { refuse(); Alert.alert("Solicitação recusada"); }}><Text style={s.actionText}>Recusar</Text></Pressable>
           </View>
-        </> : <View style={s.accepted}><Text style={s.reqPrice}>Corrida em andamento</Text><Text style={s.detail}>{ride.origin} → {ride.destination}</Text><Text style={s.statValue}>{ride.price}</Text><Pressable style={s.accept} onPress={() => Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [{ text: "Cancelar", style: "cancel" }, { text: "Encerrar", onPress: finish }])}><Text style={s.actionText}>Encerrar corrida</Text></Pressable></View>}
+        </> : <View style={s.activeRide}>
+          <View style={s.activeHeader}>
+            <View style={s.activeBadge}><View style={s.activeDot}/><Text style={s.activeBadgeText}>Em andamento</Text></View>
+            <Text style={s.activePrice}>{ride.price}</Text>
+          </View>
+          <View style={s.passengerRow}>
+            <Image source={{ uri: ride.passengerAvatar }} style={s.passengerAvatar}/>
+            <View style={{ flex: 1 }}><Text style={s.passengerCaption}>Passageiro</Text><Text style={s.passengerName}>{ride.passengerName}</Text></View>
+          </View>
+          <View style={s.activeRoute}>
+            <View style={s.compactPlace}><View style={s.startDot}/><Text style={s.compactPlaceText}>{ride.origin}</Text></View>
+            <View style={s.routeConnector}/>
+            <View style={s.compactPlace}><View style={s.endDot}/><Text style={s.compactPlaceText}>{ride.destination}</Text></View>
+          </View>
+          <View style={s.actions}>
+            <Pressable style={[s.reject, { height: 46 }]} onPress={() => router.push({ pathname: "/destino", params: { id: ride.id } })}><Text style={s.activeButtonText}>Ver destino</Text></Pressable>
+            <Pressable style={[s.accept, { height: 46 }]} onPress={() => Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [{ text: "Cancelar", style: "cancel" }, { text: "Encerrar", onPress: finish }])}><Text style={s.activeButtonText}>Encerrar corrida</Text></Pressable>
+          </View>
+        </View>}
       </View>}
     </View>}
     <Modal visible={all && online && !accepted} transparent statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setAll(false)}>
@@ -144,6 +162,18 @@ function GoalRing({ percent, visible }: { percent: number; visible: boolean }) {
   </View>;
 }
 const s = StyleSheet.create({
+  activeRide: { gap: 12 },
+  activeHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  activeBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#EAF6B7", borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
+  activeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: "#648000" },
+  activeBadgeText: { fontSize: 13, fontWeight: "800", color: "#111" },
+  activePrice: { fontSize: 22, fontWeight: "900", color: "#111" },
+  passengerRow: { flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: "#DDD", paddingBottom: 10 },
+  passengerAvatar: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: "#C7F20B", backgroundColor: "#DDD" },
+  passengerCaption: { fontSize: 12, color: "#555" },
+  passengerName: { fontSize: 19, fontWeight: "800", color: "#111" },
+  activeRoute: { gap: 2 },
+  activeButtonText: { fontSize: 15, fontWeight: "900", color: "#111" },
   mapMetric: { backgroundColor: "#C7F20B", borderColor: "#111", borderWidth: 1.5 },
   routeMetricsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   compactRoute: { flex: 0.8, minWidth: 0 },

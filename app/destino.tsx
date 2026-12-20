@@ -1,19 +1,24 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, MapPin, Navigation } from "lucide-react-native";
-import { rideRequests } from "../src/store";
+import { ArrowLeft, Check, MapPin } from "lucide-react-native";
+import { rideRequests, useDriverStore } from "../src/store";
 
 export default function DestinationPage() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const ride = rideRequests.find(r => r.id === id);
   function back() { if (router.canGoBack()) router.back(); else router.replace("/"); }
-  async function navigate() {
-    if (!ride) return;
-    const url = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(ride.destinationAddress) + "&travelmode=driving";
-    try { await Linking.openURL(url); } catch { Alert.alert("Não foi possível abrir a navegação."); }
+  const { online, accepted, selectedId, select, accept, refusedIds, completedIds } = useDriverStore();
+  const unavailable = !ride || refusedIds.includes(ride.id) || completedIds.includes(ride.id);
+  function acceptRide() {
+    if (!ride || unavailable) return;
+    if (accepted) { Alert.alert("Corrida em andamento", "Finalize a corrida atual antes de aceitar outra."); return; }
+    if (!online) { Alert.alert("Motorista offline", "Fique online para aceitar uma corrida."); return; }
+    select(ride.id);
+    accept();
+    router.replace("/");
   }
   return <SafeAreaView style={s.page}>
     <View style={s.header}>
@@ -27,7 +32,9 @@ export default function DestinationPage() {
       <View style={s.card}>
         <View style={s.row}><MapPin size={22} color="#111"/><Text style={s.label}>Endereço de destino</Text></View>
         <Text style={s.address}>{ride.destinationAddress}</Text>
-        <Pressable style={s.button} onPress={navigate}><Navigation size={20} color="#111"/><Text style={s.label}>Navegar até o endereço</Text></Pressable>
+        {accepted && selectedId === ride.id
+          ? <Pressable style={s.button} onPress={() => router.replace("/")}><Text style={s.label}>Ver corrida em andamento</Text></Pressable>
+          : <Pressable style={[s.button, unavailable && { opacity: 0.5 }]} disabled={unavailable} onPress={acceptRide}><Check size={20} color="#111"/><Text style={s.label}>{unavailable ? "Corrida indisponível" : "Aceitar corrida"}</Text></Pressable>}
       </View>
     </> : <View style={s.card}><Text style={s.label}>Destino não encontrado.</Text></View>}
   </SafeAreaView>;
