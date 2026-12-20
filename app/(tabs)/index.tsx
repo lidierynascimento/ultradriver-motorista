@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import Svg, { Circle } from "react-native-svg";
-import { Eye, EyeOff, List, Clock3, Navigation, Coins, Wallet, TrendingUp, X, MapPin, ChevronRight } from "lucide-react-native";
+import { Eye, EyeOff, List, Clock3, Navigation, Coins, Wallet, TrendingUp, X, Map as MapIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rideRequests, useDriverStore } from "../../src/store";
@@ -81,20 +81,12 @@ export default function Home() {
               <MiniMetric icon={<Coins size={13} color="#111"/>} label="Ganho/km" value={values.km ? brl(values.amount / values.km) : "—"}/>
               <MiniMetric icon={<Wallet size={13} color="#111"/>} label="Despesa" value={brl(estimatedCost)}/>
               <MiniMetric icon={<TrendingUp size={13} color="#648000"/>} label="Lucro" value={brl(estimatedProfit)} profit/>
+              <Pressable style={[s.miniMetric, s.mapMetric]} accessibilityRole="button" accessibilityLabel="Abrir mapa do destino" onPress={() => router.push({ pathname: "/destino", params: { id: ride.id } })}>
+                <View style={s.miniHeader}><MapIcon size={13} color="#111"/><Text style={s.miniLabel}>Mapa</Text></View>
+                <Text style={s.miniValue}>Abrir</Text>
+              </Pressable>
             </View>
           </View>
-          <Pressable style={s.destinationCard} onPress={() => router.push({ pathname: "/destino", params: { id: ride.id } })} accessibilityLabel={"Abrir mapa do destino: " + ride.destinationAddress}>
-            <View style={s.mapPreview} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <MapView style={StyleSheet.absoluteFill} initialRegion={{ ...ride.destinationCoordinate, latitudeDelta: 0.012, longitudeDelta: 0.012 }} liteMode scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false} toolbarEnabled={false} showsCompass={false}>
-                <Marker coordinate={ride.destinationCoordinate} pinColor={green}/>
-              </MapView>
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={s.tripLine}><MapPin size={15} color="#111"/><Text style={s.destinationTitle}>Mapa do destino</Text></View>
-              <Text style={s.destinationAddress} numberOfLines={2}>{ride.destinationAddress}</Text>
-            </View>
-            <ChevronRight size={20} color="#111"/>
-          </Pressable>
           <View style={[s.actions, { marginTop: 14 }]}>
             <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
             <Pressable style={s.reject} onPress={() => { refuse(); Alert.alert("Solicitação recusada"); }}><Text style={s.actionText}>Recusar</Text></Pressable>
@@ -152,10 +144,7 @@ function GoalRing({ percent, visible }: { percent: number; visible: boolean }) {
   </View>;
 }
 const s = StyleSheet.create({
-  destinationCard: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, borderWidth: 1, borderColor: "#D5D5D5", borderRadius: 10, padding: 5, backgroundColor: "#FAFAF8" },
-  mapPreview: { width: 70, height: 48, borderRadius: 7, overflow: "hidden", backgroundColor: "#D9E5D8" },
-  destinationTitle: { fontSize: 13, fontWeight: "800", color: "#111" },
-  destinationAddress: { fontSize: 12, color: "#444" },
+  mapMetric: { backgroundColor: "#C7F20B", borderColor: "#111", borderWidth: 1.5 },
   routeMetricsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   compactRoute: { flex: 0.8, minWidth: 0 },
   compactPlace: { flexDirection: "row", alignItems: "flex-start", gap: 5 },
