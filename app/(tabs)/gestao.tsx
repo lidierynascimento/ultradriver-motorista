@@ -37,7 +37,7 @@ export default function Gestao() {
   const [error, setError] = useState("");
   const summary = summarize(work, expenses, period);
   const today = summarize(work, expenses, "Hoje");
-  const progress = Math.max(0, Math.min(1, today.revenue / goal));
+  const progress = Math.max(0, Math.min(1, today.profit / goal));
   const costKm = vehicle.fuelPrice / vehicle.consumption + vehicle.maintenancePerKm + vehicle.fixedMonthly / vehicle.monthlyKm;
   const recent = [...expenses].filter(e => inPeriod(e.date, period)).sort((a, b) => b.date.localeCompare(a.date));
   const chartDays = [...work].sort((a, b) => a.date.localeCompare(b.date)).slice(-7);
@@ -118,10 +118,10 @@ export default function Gestao() {
         <Metric label="Corridas" value={String(summary.rides)}/>
       </View>
       <View style={s.card}>
-        <View style={s.row}><Target size={21} color="#111"/><Text style={s.section}>Meta de hoje</Text><Pressable onPress={() => open("goal")} style={s.link}><Text style={s.bold}>Editar</Text></Pressable></View>
-        <Text style={s.bold}>{brl(today.revenue)} de {brl(goal)}</Text>
+        <View style={s.row}><Target size={21} color="#111"/><Text style={s.section}>Meta de lucro de hoje</Text><Pressable onPress={() => open("goal")} style={s.link}><Text style={s.bold}>Editar</Text></Pressable></View>
+        <Text style={s.bold}>{brl(today.profit)} de {brl(goal)}</Text>
         <View style={s.track}><View style={[s.fill, { width: `${progress * 100}%` }]}/></View>
-        <Text style={s.muted}>{Math.round(today.revenue / goal * 100)}% da meta · Faltam {brl(Math.max(0, goal - today.revenue))}</Text>
+        <Text style={s.muted}>{Math.round(today.profit / goal * 100)}% da meta · Faltam {brl(Math.max(0, goal - today.profit))}</Text>
       </View>
       <Text style={s.section}>Ferramentas</Text>
       <View style={s.tools}>
@@ -157,7 +157,7 @@ export default function Gestao() {
               <Field label="Valor (R$)" value={amount} onChange={setAmount} numeric/>
               <Field label="Descrição" value={description} onChange={setDescription}/>
             </>}
-            {sheet === "goal" && <Field label="Meta de ganhos por dia (R$)" value={goalInput} onChange={setGoalInput} numeric/>}
+            {sheet === "goal" && <Field label="Meta de lucro por dia (R$)" value={goalInput} onChange={setGoalInput} numeric/>}
             {sheet === "vehicle" && vehicleFields.map(f => <Field key={f.key} label={f.label} value={vehicleInput[f.key]} onChange={v => setVehicleInput(old => ({ ...old, [f.key]: v }))} numeric/>)}
             {sheet === "expenses" && <>
               <Text style={s.muted}>Período · {period}</Text>

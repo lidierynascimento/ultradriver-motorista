@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker } from "react-native-maps";
+import Svg, { Circle } from "react-native-svg";
 import { Eye, EyeOff, List, Clock3, Navigation, Coins, Wallet, TrendingUp, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rideRequests, useDriverStore } from "../../src/store";
-import { brl, summarize, useManagement } from "../../src/management";
+import { brl, numberBR, summarize, useManagement } from "../../src/management";
 
 const green = "#C7F20B";
 
@@ -18,6 +19,8 @@ export default function Home() {
   const router = useRouter();
   const work = useManagement(s => s.work), expenses = useManagement(s => s.expenses);
   const today = summarize(work, expenses, "Hoje");
+  const goal = useManagement(s => s.goal);
+  const goalPercent = goal > 0 ? Math.max(0, today.profit / goal * 100) : 0;
   const vehicle = useManagement(s => s.vehicle);
   const costPerKm = vehicle.fuelPrice / vehicle.consumption + vehicle.maintenancePerKm + vehicle.fixedMonthly / vehicle.monthlyKm;
   const insets = useSafeAreaInsets();
@@ -47,7 +50,15 @@ export default function Home() {
         <Pressable onPress={() => router.push("/conta")} accessibilityLabel="Abrir conta"><Image source={{ uri: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160" }} style={s.avatar}/></Pressable>
         <View style={s.identity}><Text style={[s.name, { fontSize: 19 }]}>Carlos Silva</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Text style={[s.caption, { fontSize: 14 }]}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={18} color="#111"/> : <EyeOff size={18} color="#111"/>}</Pressable></View><Text style={[s.money, { fontSize: 28, lineHeight: 30 }]}>{show ? brl(today.revenue) : "••••••"}</Text><Text style={[s.profit, { fontSize: 11, color: "#648000", fontWeight: "800" }]}>Lucro {show ? brl(today.profit) : "••••••"}</Text></View>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: online }} accessibilityLabel="Disponibilidade para corridas" onPress={() => setOnline(!online)} style={[s.switch, { backgroundColor: online ? green : "#C9C9C9" }]}><View style={[s.switchThumb, online ? s.switchThumbRight : s.switchThumbLeft]}/></Pressable>
-        <View style={s.stats}>{[[show ? brl(today.perKm) : "•••", "Por km"], ["60,6 km", "Rodados"], [show ? brl(today.cost) : "•••", "Custos"], ["3h 20min", "Tempo"]].map(([v,l],i)=><View key={l} style={[s.stat, i>0&&s.divider]}><Text style={[s.statValue, { fontSize: 15 }]}>{v}</Text><Text style={[s.statLabel, { fontSize: 12 }]}>{l}</Text></View>)}</View>
+        <View style={s.stats}>
+          <View style={s.stat} accessible accessibilityLabel={show ? "Meta de lucro: " + Math.round(goalPercent) + "% concluída" : "Meta de lucro oculta"}>
+            <GoalRing percent={goalPercent} visible={show}/>
+            <Text style={s.statLabel}>Meta</Text>
+          </View>
+          {[[numberBR(today.km) + " km", "Rodados"], [show ? brl(today.cost) : "•••", "Custos"], [Math.floor(today.minutes / 60) + "h " + today.minutes % 60 + "min", "Tempo"]].map(([v,l]) =>
+            <View key={l} style={[s.stat, s.divider]}><Text style={s.statValue}>{v}</Text><Text style={s.statLabel}>{l}</Text></View>
+          )}
+        </View>
       </View>
     </View>
     <View style={s.requests}>
@@ -107,12 +118,27 @@ export default function Home() {
     </Modal>
   </View>;
 }
+function GoalRing({ percent, visible }: { percent: number; visible: boolean }) {
+  const radius = 16;
+  const circumference = 2 * Math.PI * radius;
+  const fraction = Math.max(0, Math.min(1, percent / 100));
+  return <View style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
+    <Svg width={40} height={40} viewBox="0 0 40 40">
+      <Circle cx={20} cy={20} r={radius} fill="none" stroke={visible ? "#E34E45" : "#D5D5D5"} strokeWidth={6}/>
+      {visible && fraction > 0 && <Circle cx={20} cy={20} r={radius} fill="none" stroke={green} strokeWidth={6}
+        strokeDasharray={[circumference, circumference]} strokeDashoffset={circumference * (1 - fraction)} rotation={-90} origin="20,20"/>}
+    </Svg>
+    <View pointerEvents="none" style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontSize: 10, fontWeight: "900", color: "#111" }}>{visible ? Math.round(percent) + "%" : "••"}</Text>
+    </View>
+  </View>;
+}
 const s = StyleSheet.create({
   moduleRow: { flexDirection: "row", gap: 7, marginTop: 8 },
   module: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: "#D4D4D4", borderRadius: 9, padding: 7, gap: 2, backgroundColor: "#FAFAF8" },
   moduleLabel: { fontSize: 11, color: "#444", fontWeight: "600" },
   moduleValue: { fontSize: 15, color: "#111", fontWeight: "900" },
-  page:{flex:1,backgroundColor:"#F8F8F6"}, mapWrap:{height:"51%",backgroundColor:"#D9E5D8"}, summary:{position:"absolute",top:7,left:9,right:9,minHeight:137,backgroundColor:"#FFF",borderRadius:16,borderWidth:1,borderColor:"#D5D5D5",padding:10,elevation:6,shadowColor:"#000",shadowOpacity:.16,shadowRadius:7,shadowOffset:{width:0,height:3},flexDirection:"row",alignItems:"flex-start"},avatar:{width:62,height:62,borderRadius:31,borderWidth:3,borderColor:green,marginRight:10},identity:{flex:1,borderLeftWidth:1,borderLeftColor:"#D6D6D6",paddingLeft:10},name:{fontSize:17,fontWeight:"800",color:"#111"},caption:{fontSize:13,color:"#111",marginTop:0},money:{fontSize:25,fontWeight:"900",lineHeight:27,color:"#111"},profit:{fontSize:10,color:"#444",fontWeight:"500"},switch:{position:"absolute",right:8,top:7,width:59,height:31,borderWidth:2.5,borderColor:"#111",borderRadius:18,justifyContent:"center",padding:2},switchThumb:{width:21,height:21,borderRadius:11,backgroundColor:"#FFF",borderWidth:1,borderColor:"#111"},switchThumbRight:{alignSelf:"flex-end"},switchThumbLeft:{alignSelf:"flex-start"},stats:{position:"absolute",left:8,right:8,bottom:7,height:37,borderTopWidth:1,borderTopColor:"#E5E5E5",flexDirection:"row",paddingTop:5},stat:{flex:1,alignItems:"center",justifyContent:"center"},divider:{borderLeftWidth:1,borderLeftColor:"#D0D0D0"},statValue:{fontWeight:"800",fontSize:14,color:"#111"},statLabel:{fontSize:11,color:"#111"},eye:{position:"absolute",top:150,left:19,width:30,height:28,backgroundColor:"#FFF",borderRadius:14,alignItems:"center",justifyContent:"center",elevation:3},requests:{flex:1,paddingHorizontal:10,paddingTop:6,paddingBottom:16},headingRow:{height:39,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},heading:{fontSize:21,fontWeight:"900",color:"#111",letterSpacing:-.5},listSign:{width:34,height:31,borderRadius:8,borderWidth:2,backgroundColor:green,alignItems:"center",justifyContent:"center"},request:{borderWidth:2.5,borderColor:"#111",borderRadius:13,backgroundColor:"#FFF",padding:9,minHeight:162},popular:{alignSelf:"flex-start",backgroundColor:green,borderRadius:13,paddingHorizontal:10,paddingVertical:2,marginBottom:3},popularText:{fontSize:13,fontWeight:"800",color:"#111"},detailsRow:{flexDirection:"row",alignItems:"center"},routeInfo:{flex:1,justifyContent:"center",paddingRight:6},routeConnector:{width:2,height:7,backgroundColor:"#111",marginLeft:5},reqPrice:{fontSize:26,fontWeight:"900",color:"#111",lineHeight:31},placeLine:{flexDirection:"row",alignItems:"center",gap:9,height:22},startDot:{width:12,height:12,borderRadius:6,backgroundColor:green,borderWidth:2,borderColor:"#111"},endDot:{width:12,height:12,borderRadius:6,backgroundColor:"#FFF",borderWidth:2,borderColor:"#111"},place:{fontSize:14,fontWeight:"700",color:"#111"},tripInfo:{width:120,borderLeftWidth:1,borderColor:"#DDD",justifyContent:"center",paddingLeft:12,gap:5},tripLine:{flexDirection:"row",alignItems:"center",gap:7},detail:{fontSize:13,color:"#111",fontWeight:"500"},actions:{flexDirection:"row",gap:7,marginTop:7},accept:{flex:1,height:39,backgroundColor:green,borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},reject:{flex:1,height:39,backgroundColor:"#FFF",borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},actionText:{fontSize:17,fontWeight:"900",color:"#111"},accepted:{alignItems:"center",justifyContent:"center",flex:1,gap:8},allList:{borderWidth:2,borderColor:"#111",borderRadius:12,backgroundColor:"white",padding:9},modalBackdrop:{flex:1},modalScrim:{position:"absolute",top:0,right:0,bottom:0,left:0,backgroundColor:"rgba(0,0,0,0.38)"},
+  page:{flex:1,backgroundColor:"#F8F8F6"}, mapWrap:{height:"51%",backgroundColor:"#D9E5D8"}, summary:{position:"absolute",top:7,left:9,right:9,minHeight:166,backgroundColor:"#FFF",borderRadius:16,borderWidth:1,borderColor:"#D5D5D5",padding:10,elevation:6,shadowColor:"#000",shadowOpacity:.16,shadowRadius:7,shadowOffset:{width:0,height:3},flexDirection:"row",alignItems:"flex-start"},avatar:{width:62,height:62,borderRadius:31,borderWidth:3,borderColor:green,marginRight:10},identity:{flex:1,borderLeftWidth:1,borderLeftColor:"#D6D6D6",paddingLeft:10},name:{fontSize:17,fontWeight:"800",color:"#111"},caption:{fontSize:13,color:"#111",marginTop:0},money:{fontSize:25,fontWeight:"900",lineHeight:27,color:"#111"},profit:{fontSize:10,color:"#444",fontWeight:"500"},switch:{position:"absolute",right:8,top:7,width:59,height:31,borderWidth:2.5,borderColor:"#111",borderRadius:18,justifyContent:"center",padding:2},switchThumb:{width:21,height:21,borderRadius:11,backgroundColor:"#FFF",borderWidth:1,borderColor:"#111"},switchThumbRight:{alignSelf:"flex-end"},switchThumbLeft:{alignSelf:"flex-start"},stats:{position:"absolute",left:8,right:8,bottom:7,height:55,borderTopWidth:1,borderTopColor:"#E5E5E5",flexDirection:"row",paddingTop:5},stat:{flex:1,alignItems:"center",justifyContent:"center"},divider:{borderLeftWidth:1,borderLeftColor:"#D0D0D0"},statValue:{fontWeight:"800",fontSize:14,color:"#111"},statLabel:{fontSize:11,color:"#111"},eye:{position:"absolute",top:150,left:19,width:30,height:28,backgroundColor:"#FFF",borderRadius:14,alignItems:"center",justifyContent:"center",elevation:3},requests:{flex:1,paddingHorizontal:10,paddingTop:6,paddingBottom:16},headingRow:{height:39,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},heading:{fontSize:21,fontWeight:"900",color:"#111",letterSpacing:-.5},listSign:{width:34,height:31,borderRadius:8,borderWidth:2,backgroundColor:green,alignItems:"center",justifyContent:"center"},request:{borderWidth:2.5,borderColor:"#111",borderRadius:13,backgroundColor:"#FFF",padding:9,minHeight:162},popular:{alignSelf:"flex-start",backgroundColor:green,borderRadius:13,paddingHorizontal:10,paddingVertical:2,marginBottom:3},popularText:{fontSize:13,fontWeight:"800",color:"#111"},detailsRow:{flexDirection:"row",alignItems:"center"},routeInfo:{flex:1,justifyContent:"center",paddingRight:6},routeConnector:{width:2,height:7,backgroundColor:"#111",marginLeft:5},reqPrice:{fontSize:26,fontWeight:"900",color:"#111",lineHeight:31},placeLine:{flexDirection:"row",alignItems:"center",gap:9,height:22},startDot:{width:12,height:12,borderRadius:6,backgroundColor:green,borderWidth:2,borderColor:"#111"},endDot:{width:12,height:12,borderRadius:6,backgroundColor:"#FFF",borderWidth:2,borderColor:"#111"},place:{fontSize:14,fontWeight:"700",color:"#111"},tripInfo:{width:120,borderLeftWidth:1,borderColor:"#DDD",justifyContent:"center",paddingLeft:12,gap:5},tripLine:{flexDirection:"row",alignItems:"center",gap:7},detail:{fontSize:13,color:"#111",fontWeight:"500"},actions:{flexDirection:"row",gap:7,marginTop:7},accept:{flex:1,height:39,backgroundColor:green,borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},reject:{flex:1,height:39,backgroundColor:"#FFF",borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},actionText:{fontSize:17,fontWeight:"900",color:"#111"},accepted:{alignItems:"center",justifyContent:"center",flex:1,gap:8},allList:{borderWidth:2,borderColor:"#111",borderRadius:12,backgroundColor:"white",padding:9},modalBackdrop:{flex:1},modalScrim:{position:"absolute",top:0,right:0,bottom:0,left:0,backgroundColor:"rgba(0,0,0,0.38)"},
 sheet:{position:"absolute",left:10,right:10,backgroundColor:"#FFF",borderRadius:20,borderWidth:1,borderColor:"#D5D5D5",padding:14},
 sheetHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:8},
 listCard:{minHeight:128,borderWidth:2,borderColor:"#111",borderRadius:13,paddingHorizontal:10,paddingVertical:7,gap:3},
