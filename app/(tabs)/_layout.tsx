@@ -1,3 +1,4 @@
+import { DriverRegistrationGate } from "../../src/DriverRegistrationGate";
 import { Redirect, Tabs } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import { clerkKey } from "../../src/auth";
@@ -12,7 +13,7 @@ export default function TabLayout() {
 function AuthenticatedTabs() {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return null;
-  return isSignedIn ? <DriverTabs/> : <Redirect href="/login"/>;
+  return isSignedIn ? <DriverRegistrationGate><DriverTabs/></DriverRegistrationGate> : <Redirect href="/login"/>;
 }
 function DriverTabs() {
   const inset = useSafeAreaInsets();
