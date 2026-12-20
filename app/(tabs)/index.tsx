@@ -19,7 +19,7 @@ export default function Home() {
         <Marker coordinate={{ latitude: -1.4558, longitude: -48.4902 }} title="Belém" pinColor={green}/>
         <Marker coordinate={{ latitude: -1.449, longitude: -48.486 }} title="Praça da República"/>
       </MapView>
-      <View style={[s.summary, { paddingTop: 20 }]}>
+      <View style={[s.summary, { marginTop: 20 }]}>
         <Pressable onPress={() => router.push("/conta")} accessibilityLabel="Abrir conta"><Image source={{ uri: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160" }} style={s.avatar}/></Pressable>
         <View style={s.identity}><Text style={s.name}>Carlos Silva</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text style={s.caption}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={17} color="#111"/> : <EyeOff size={17} color="#111"/>}</Pressable></View><Text style={s.money}>{show ? "R$ 148,50" : "••••••"}</Text><Text style={s.profit}>Lucro {show ? "R$ 106,50" : "••••••"}</Text></View>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: online }} accessibilityLabel="Disponibilidade para corridas" onPress={() => setOnline(!online)} style={[s.switch, { backgroundColor: online ? green : "#C9C9C9" }]}><View style={[s.switchThumb, online ? s.switchThumbRight : s.switchThumbLeft]}/></Pressable>
