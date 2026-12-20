@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { Alert, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
-import { Eye, EyeOff, List, Clock3, Navigation } from "lucide-react-native";
+import { Eye, EyeOff, List, Clock3, Navigation, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
-import { useDriverStore } from "../../src/store";
+import { rideRequests, useDriverStore } from "../../src/store";
 
 const green = "#C7F20B";
 export default function Home() {
@@ -12,6 +12,10 @@ export default function Home() {
   const show = useDriverStore(s => s.showEarnings), toggle = useDriverStore(s => s.toggleEarnings);
   const accepted = useDriverStore(s => s.accepted), accept = useDriverStore(s => s.accept), refuse = useDriverStore(s => s.refuse);
   const [all, setAll] = useState(false);
+  const selectedId = useDriverStore(s => s.selectedId), select = useDriverStore(s => s.select);
+  const refusedIds = useDriverStore(s => s.refusedIds);
+  const available = rideRequests.filter(r => !refusedIds.includes(r.id));
+  const ride = available.find(r => r.id === selectedId);
   const responder = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20, onPanResponderRelease: (_, g) => { if (g.dx < -70) { refuse(); Alert.alert("Solicitação recusada"); } } }), [refuse]);
   return <View style={s.page}>
     <View style={[s.mapWrap, { height: "55%" }]}>
@@ -28,28 +32,59 @@ export default function Home() {
     </View>
     <View style={[s.requests, { paddingBottom: 15 }]}>
       <View style={s.headingRow}><Text style={s.heading}>Solicitações de corridas</Text><Pressable style={s.listSign} onPress={() => setAll(!all)} accessibilityLabel="Abrir lista completa"><List size={22} color="#111" strokeWidth={2.5}/></Pressable></View>
-      {all ? <ScrollView style={s.allList}>{[1,2,3].map(n=><Pressable key={n} style={s.listItem} onPress={()=>setAll(false)}><Text style={s.reqPrice}>R$ {n === 1 ? "18,90" : "12,50"}</Text><Text style={s.detail}>Praça da República → Nazaré  ·  {n*2+2},8 km  ·  {n*8+10} min</Text></Pressable>)}</ScrollView> : <View style={[s.request, { minHeight: 162, paddingBottom: 10, marginTop: 12, marginBottom: 0 }]} {...responder.panHandlers}>
+      {!online ? <Text style={s.detail}>Fique disponível para receber solicitações.</Text> : !ride ? <Text style={s.detail}>Nenhuma solicitação disponível no momento.</Text> : <View style={[s.request, { minHeight: 162, paddingBottom: 10, marginTop: 12, marginBottom: 0 }]} {...responder.panHandlers}>
         {!accepted ? <>
-          <View style={s.popular}><Text style={s.popularText}>★ Popular</Text></View>
-          <Text style={[s.reqPrice, { marginTop: 6, marginBottom: 10 }]}>R$ 18,90</Text>
+          <View style={s.popular}><Text style={s.popularText}>★ {ride.category}</Text></View>
+          <Text style={[s.reqPrice, { marginTop: 6, marginBottom: 10 }]}>{ride.price}</Text>
           <View style={s.detailsRow}>
             <View style={s.routeInfo}>
-              <View style={s.placeLine}><View style={s.startDot}/><Text style={s.place}>Praça da República</Text></View>
+              <View style={s.placeLine}><View style={s.startDot}/><Text style={s.place}>{ride.origin}</Text></View>
               <View style={s.routeConnector}/>
-              <View style={s.placeLine}><View style={s.endDot}/><Text style={s.place}>Nazaré, Belém</Text></View>
+              <View style={s.placeLine}><View style={s.endDot}/><Text style={s.place}>{ride.destination}</Text></View>
             </View>
             <View style={s.tripInfo}>
-              <View style={s.tripLine}><Navigation size={17} color="#111"/><Text style={s.detail}>6,8 km</Text></View>
-              <View style={s.tripLine}><Clock3 size={17} color="#111"/><Text style={s.detail}>18 min</Text></View>
+              <View style={s.tripLine}><Navigation size={17} color="#111"/><Text style={s.detail}>{ride.distance}</Text></View>
+              <View style={s.tripLine}><Clock3 size={17} color="#111"/><Text style={s.detail}>{ride.duration}</Text></View>
             </View>
           </View>
           <View style={[s.actions, { marginTop: 14 }]}>
             <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
             <Pressable style={s.reject} onPress={() => { refuse(); Alert.alert("Solicitação recusada"); }}><Text style={s.actionText}>Recusar</Text></Pressable>
           </View>
-        </> : <View style={s.accepted}><Text style={s.reqPrice}>Corrida aceita</Text><Text style={s.detail}>Praça da República → Nazaré</Text><Pressable style={s.reject} onPress={refuse}><Text style={s.actionText}>Voltar às solicitações</Text></Pressable></View>}
+        </> : <View style={s.accepted}><Text style={s.reqPrice}>Corrida aceita</Text><Text style={s.detail}>{ride.origin} → {ride.destination}</Text><Pressable style={s.reject} onPress={refuse}><Text style={s.actionText}>Voltar às solicitações</Text></Pressable></View>}
       </View>}
     </View>
+    <Modal visible={all && online} transparent animationType="slide" onRequestClose={() => setAll(false)}>
+      <View style={s.modalBackdrop}>
+        <View style={s.sheet}>
+          <View style={s.sheetHeader}>
+            <Text style={s.heading}>Todas as solicitações</Text>
+            <Pressable onPress={() => setAll(false)} accessibilityLabel="Fechar lista" style={s.listSign}><X size={20} color="#111"/></Pressable>
+          </View>
+          <ScrollView style={{ height: 310, flexGrow: 0 }} contentContainerStyle={{ gap: 10 }} nestedScrollEnabled>
+            {available.map(r => <View key={r.id} style={[s.listCard, selectedId === r.id && s.selectedCard]}>
+              <View style={s.listCardHeader}>
+                <Text style={s.popularText}>{r.category}</Text><Text style={s.listPrice}>{r.price}</Text>
+              </View>
+              <Text numberOfLines={1} style={s.place}>{r.origin} → {r.destination}</Text>
+              <View style={s.listCardHeader}>
+                <Text style={s.detail}>{r.distance} · {r.duration}</Text>
+                <Pressable disabled={accepted} style={s.selectButton} onPress={() => { select(r.id); setAll(false); }}>
+                  <Text style={s.popularText}>{selectedId === r.id ? "Selecionada" : "Selecionar"}</Text>
+                </Pressable>
+              </View>
+            </View>)}
+            {!available.length && <Text style={s.detail}>Nenhuma solicitação disponível.</Text>}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   </View>;
 }
-const s = StyleSheet.create({ page:{flex:1,backgroundColor:"#F8F8F6"}, mapWrap:{height:"51%",backgroundColor:"#D9E5D8"}, summary:{position:"absolute",top:7,left:9,right:9,minHeight:137,backgroundColor:"#FFF",borderRadius:16,borderWidth:1,borderColor:"#D5D5D5",padding:10,elevation:6,shadowColor:"#000",shadowOpacity:.16,shadowRadius:7,shadowOffset:{width:0,height:3},flexDirection:"row",alignItems:"flex-start"},avatar:{width:62,height:62,borderRadius:31,borderWidth:3,borderColor:green,marginRight:10},identity:{flex:1,borderLeftWidth:1,borderLeftColor:"#D6D6D6",paddingLeft:10},name:{fontSize:17,fontWeight:"800",color:"#111"},caption:{fontSize:13,color:"#111",marginTop:0},money:{fontSize:25,fontWeight:"900",lineHeight:27,color:"#111"},profit:{fontSize:10,color:"#444",fontWeight:"500"},switch:{position:"absolute",right:8,top:7,width:59,height:31,borderWidth:2.5,borderColor:"#111",borderRadius:18,justifyContent:"center",padding:2},switchThumb:{width:21,height:21,borderRadius:11,backgroundColor:"#FFF",borderWidth:1,borderColor:"#111"},switchThumbRight:{alignSelf:"flex-end"},switchThumbLeft:{alignSelf:"flex-start"},stats:{position:"absolute",left:8,right:8,bottom:7,height:37,borderTopWidth:1,borderTopColor:"#E5E5E5",flexDirection:"row",paddingTop:5},stat:{flex:1,alignItems:"center",justifyContent:"center"},divider:{borderLeftWidth:1,borderLeftColor:"#D0D0D0"},statValue:{fontWeight:"800",fontSize:14,color:"#111"},statLabel:{fontSize:11,color:"#111"},eye:{position:"absolute",top:150,left:19,width:30,height:28,backgroundColor:"#FFF",borderRadius:14,alignItems:"center",justifyContent:"center",elevation:3},requests:{flex:1,paddingHorizontal:10,paddingTop:6},headingRow:{height:39,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},heading:{fontSize:21,fontWeight:"900",color:"#111",letterSpacing:-.5},listSign:{width:34,height:31,borderRadius:8,borderWidth:2,backgroundColor:green,alignItems:"center",justifyContent:"center"},request:{borderWidth:2.5,borderColor:"#111",borderRadius:13,backgroundColor:"#FFF",padding:9,minHeight:162},popular:{alignSelf:"flex-start",backgroundColor:green,borderRadius:13,paddingHorizontal:10,paddingVertical:2,marginBottom:3},popularText:{fontSize:13,fontWeight:"800",color:"#111"},detailsRow:{flexDirection:"row",alignItems:"center"},routeInfo:{flex:1,justifyContent:"center",paddingRight:6},routeConnector:{width:2,height:7,backgroundColor:"#111",marginLeft:5},reqPrice:{fontSize:26,fontWeight:"900",color:"#111",lineHeight:31},placeLine:{flexDirection:"row",alignItems:"center",gap:9,height:22},startDot:{width:12,height:12,borderRadius:6,backgroundColor:green,borderWidth:2,borderColor:"#111"},endDot:{width:12,height:12,borderRadius:6,backgroundColor:"#FFF",borderWidth:2,borderColor:"#111"},place:{fontSize:14,fontWeight:"700",color:"#111"},tripInfo:{width:100,borderLeftWidth:1,borderColor:"#DDD",justifyContent:"center",paddingLeft:12,gap:5},tripLine:{flexDirection:"row",alignItems:"center",gap:7},detail:{fontSize:13,color:"#111",fontWeight:"500"},actions:{flexDirection:"row",gap:7,marginTop:7},accept:{flex:1,height:39,backgroundColor:green,borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},reject:{flex:1,height:39,backgroundColor:"#FFF",borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},actionText:{fontSize:17,fontWeight:"900",color:"#111"},accepted:{alignItems:"center",justifyContent:"center",flex:1,gap:8},allList:{borderWidth:2,borderColor:"#111",borderRadius:12,backgroundColor:"white",padding:9},listItem:{paddingVertical:10,borderBottomWidth:1,borderColor:"#DDD"}});
+const s = StyleSheet.create({ page:{flex:1,backgroundColor:"#F8F8F6"}, mapWrap:{height:"51%",backgroundColor:"#D9E5D8"}, summary:{position:"absolute",top:7,left:9,right:9,minHeight:137,backgroundColor:"#FFF",borderRadius:16,borderWidth:1,borderColor:"#D5D5D5",padding:10,elevation:6,shadowColor:"#000",shadowOpacity:.16,shadowRadius:7,shadowOffset:{width:0,height:3},flexDirection:"row",alignItems:"flex-start"},avatar:{width:62,height:62,borderRadius:31,borderWidth:3,borderColor:green,marginRight:10},identity:{flex:1,borderLeftWidth:1,borderLeftColor:"#D6D6D6",paddingLeft:10},name:{fontSize:17,fontWeight:"800",color:"#111"},caption:{fontSize:13,color:"#111",marginTop:0},money:{fontSize:25,fontWeight:"900",lineHeight:27,color:"#111"},profit:{fontSize:10,color:"#444",fontWeight:"500"},switch:{position:"absolute",right:8,top:7,width:59,height:31,borderWidth:2.5,borderColor:"#111",borderRadius:18,justifyContent:"center",padding:2},switchThumb:{width:21,height:21,borderRadius:11,backgroundColor:"#FFF",borderWidth:1,borderColor:"#111"},switchThumbRight:{alignSelf:"flex-end"},switchThumbLeft:{alignSelf:"flex-start"},stats:{position:"absolute",left:8,right:8,bottom:7,height:37,borderTopWidth:1,borderTopColor:"#E5E5E5",flexDirection:"row",paddingTop:5},stat:{flex:1,alignItems:"center",justifyContent:"center"},divider:{borderLeftWidth:1,borderLeftColor:"#D0D0D0"},statValue:{fontWeight:"800",fontSize:14,color:"#111"},statLabel:{fontSize:11,color:"#111"},eye:{position:"absolute",top:150,left:19,width:30,height:28,backgroundColor:"#FFF",borderRadius:14,alignItems:"center",justifyContent:"center",elevation:3},requests:{flex:1,paddingHorizontal:10,paddingTop:6},headingRow:{height:39,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},heading:{fontSize:21,fontWeight:"900",color:"#111",letterSpacing:-.5},listSign:{width:34,height:31,borderRadius:8,borderWidth:2,backgroundColor:green,alignItems:"center",justifyContent:"center"},request:{borderWidth:2.5,borderColor:"#111",borderRadius:13,backgroundColor:"#FFF",padding:9,minHeight:162},popular:{alignSelf:"flex-start",backgroundColor:green,borderRadius:13,paddingHorizontal:10,paddingVertical:2,marginBottom:3},popularText:{fontSize:13,fontWeight:"800",color:"#111"},detailsRow:{flexDirection:"row",alignItems:"center"},routeInfo:{flex:1,justifyContent:"center",paddingRight:6},routeConnector:{width:2,height:7,backgroundColor:"#111",marginLeft:5},reqPrice:{fontSize:26,fontWeight:"900",color:"#111",lineHeight:31},placeLine:{flexDirection:"row",alignItems:"center",gap:9,height:22},startDot:{width:12,height:12,borderRadius:6,backgroundColor:green,borderWidth:2,borderColor:"#111"},endDot:{width:12,height:12,borderRadius:6,backgroundColor:"#FFF",borderWidth:2,borderColor:"#111"},place:{fontSize:14,fontWeight:"700",color:"#111"},tripInfo:{width:100,borderLeftWidth:1,borderColor:"#DDD",justifyContent:"center",paddingLeft:12,gap:5},tripLine:{flexDirection:"row",alignItems:"center",gap:7},detail:{fontSize:13,color:"#111",fontWeight:"500"},actions:{flexDirection:"row",gap:7,marginTop:7},accept:{flex:1,height:39,backgroundColor:green,borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},reject:{flex:1,height:39,backgroundColor:"#FFF",borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},actionText:{fontSize:17,fontWeight:"900",color:"#111"},accepted:{alignItems:"center",justifyContent:"center",flex:1,gap:8},allList:{borderWidth:2,borderColor:"#111",borderRadius:12,backgroundColor:"white",padding:9},modalBackdrop:{flex:1,backgroundColor:"rgba(0,0,0,0.45)",justifyContent:"flex-end"},
+sheet:{backgroundColor:"#FFF",borderTopLeftRadius:20,borderTopRightRadius:20,padding:16,paddingBottom:28},
+sheetHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:14},
+listCard:{height:150,borderWidth:2,borderColor:"#111",borderRadius:13,padding:10,justifyContent:"space-between"},
+selectedCard:{backgroundColor:"#F4F9DA"},listCardHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+listPrice:{fontSize:22,fontWeight:"900",color:"#111"},
+selectButton:{backgroundColor:green,borderWidth:2,borderColor:"#111",borderRadius:8,paddingHorizontal:10,paddingVertical:6}});
