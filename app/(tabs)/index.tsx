@@ -5,6 +5,7 @@ import { Eye, EyeOff, List, Clock3, Navigation, Coins, X } from "lucide-react-na
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rideRequests, useDriverStore } from "../../src/store";
+import { brl, summarize, useManagement } from "../../src/management";
 
 const green = "#C7F20B";
 
@@ -17,6 +18,8 @@ function earningsPerKm(price: string, distance: string) {
 }
 export default function Home() {
   const router = useRouter();
+  const work = useManagement(s => s.work), expenses = useManagement(s => s.expenses);
+  const today = summarize(work, expenses, "Hoje");
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   // Match the tab bar height in (tabs)/_layout.tsx, plus a visible gap.
@@ -39,9 +42,9 @@ export default function Home() {
       </MapView>
       <View style={[s.summary, { marginTop: 20 }]}>
         <Pressable onPress={() => router.push("/conta")} accessibilityLabel="Abrir conta"><Image source={{ uri: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160" }} style={s.avatar}/></Pressable>
-        <View style={s.identity}><Text style={[s.name, { fontSize: 19 }]}>Carlos Silva</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Text style={[s.caption, { fontSize: 14 }]}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={18} color="#111"/> : <EyeOff size={18} color="#111"/>}</Pressable></View><Text style={[s.money, { fontSize: 28, lineHeight: 30 }]}>{show ? "R$ 148,50" : "••••••"}</Text><Text style={[s.profit, { fontSize: 11 }]}>Lucro {show ? "R$ 106,50" : "••••••"}</Text></View>
+        <View style={s.identity}><Text style={[s.name, { fontSize: 19 }]}>Carlos Silva</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Text style={[s.caption, { fontSize: 14 }]}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={18} color="#111"/> : <EyeOff size={18} color="#111"/>}</Pressable></View><Text style={[s.money, { fontSize: 28, lineHeight: 30 }]}>{show ? brl(today.revenue) : "••••••"}</Text><Text style={[s.profit, { fontSize: 11, color: "#648000", fontWeight: "800" }]}>Lucro {show ? brl(today.profit) : "••••••"}</Text></View>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: online }} accessibilityLabel="Disponibilidade para corridas" onPress={() => setOnline(!online)} style={[s.switch, { backgroundColor: online ? green : "#C9C9C9" }]}><View style={[s.switchThumb, online ? s.switchThumbRight : s.switchThumbLeft]}/></Pressable>
-        <View style={s.stats}>{[[show ? "R$ 2,45" : "•••", "Por km"], ["60,6 km", "Rodados"], [show ? "R$ 42,00" : "•••", "Custos"], ["3h 20min", "Tempo"]].map(([v,l],i)=><View key={l} style={[s.stat, i>0&&s.divider]}><Text style={[s.statValue, { fontSize: 15 }]}>{v}</Text><Text style={[s.statLabel, { fontSize: 12 }]}>{l}</Text></View>)}</View>
+        <View style={s.stats}>{[[show ? brl(today.perKm) : "•••", "Por km"], ["60,6 km", "Rodados"], [show ? brl(today.cost) : "•••", "Custos"], ["3h 20min", "Tempo"]].map(([v,l],i)=><View key={l} style={[s.stat, i>0&&s.divider]}><Text style={[s.statValue, { fontSize: 15 }]}>{v}</Text><Text style={[s.statLabel, { fontSize: 12 }]}>{l}</Text></View>)}</View>
       </View>
     </View>
     <View style={s.requests}>
