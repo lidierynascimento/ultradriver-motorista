@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useRouter } from "expo-router";
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CarFront, ChartNoAxesColumnIncreasing, CircleDollarSign, ClipboardList, Fuel, Gauge, Plus, ReceiptText, Target, Trash2, Wallet, X } from "lucide-react-native";
@@ -15,6 +16,7 @@ const vehicleFields: { key: keyof Vehicle; label: string }[] = [
 ];
 
 export default function Gestao() {
+  const router = useRouter();
   const { work, expenses, goal, vehicle, addExpense, removeExpense, setGoal, setVehicle } = useManagement();
   const { shiftStartedAt, shiftAccumulatedMs, shiftStatus, startShift, pauseShift, finishShift } = useManagement();
   const [clock, setClock] = useState(Date.now());
@@ -123,6 +125,7 @@ export default function Gestao() {
       </View>
       <Text style={s.section}>Ferramentas</Text>
       <View style={s.tools}>
+        <Tool icon={<Wallet size={23} color="#111"/>} title="Ver ganhos" onPress={() => router.push("/ganhos")}/>
         <Tool icon={<Plus size={23} color="#111"/>} title="Lançar despesa" onPress={() => open("expense")}/>
         <Tool icon={<ReceiptText size={23} color="#111"/>} title="Ver despesas" onPress={() => open("expenses")}/>
         <Tool icon={<CarFront size={23} color="#111"/>} title="Veículo" onPress={() => open("vehicle")}/>
