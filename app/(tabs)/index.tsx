@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Alert, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
-import { Eye, EyeOff, List, MapPin, Clock3, Navigation, ChevronLeft, ChevronRight } from "lucide-react-native";
+import { Eye, EyeOff, List, MapPin, Clock3, Navigation } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useDriverStore } from "../../src/store";
 
@@ -19,20 +19,18 @@ export default function Home() {
         <Marker coordinate={{ latitude: -1.4558, longitude: -48.4902 }} title="Belém" pinColor={green}/>
         <Marker coordinate={{ latitude: -1.449, longitude: -48.486 }} title="Praça da República"/>
       </MapView>
-      <View style={s.summary}>
+      <View style={[s.summary, { paddingTop: 20 }]}>
         <Pressable onPress={() => router.push("/conta")} accessibilityLabel="Abrir conta"><Image source={{ uri: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160" }} style={s.avatar}/></Pressable>
-        <View style={s.identity}><Text style={s.name}>Carlos Silva</Text><Text style={s.caption}>Ganhos hoje</Text><Text style={s.money}>{show ? "R$ 148,50" : "••••••"}</Text><Text style={s.profit}>Lucro {show ? "R$ 106,50" : "••••••"}</Text></View>
+        <View style={s.identity}><Text style={s.name}>Carlos Silva</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text style={s.caption}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={17} color="#111"/> : <EyeOff size={17} color="#111"/>}</Pressable></View><Text style={s.money}>{show ? "R$ 148,50" : "••••••"}</Text><Text style={s.profit}>Lucro {show ? "R$ 106,50" : "••••••"}</Text></View>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: online }} accessibilityLabel="Disponibilidade para corridas" onPress={() => setOnline(!online)} style={[s.switch, { backgroundColor: online ? green : "#C9C9C9" }]}><View style={[s.switchThumb, online ? s.switchThumbRight : s.switchThumbLeft]}/></Pressable>
         <View style={s.stats}>{[[show ? "R$ 2,45" : "•••", "Por km"], ["60,6 km", "Rodados"], [show ? "R$ 42,00" : "•••", "Custos"], ["3h 20min", "Tempo"]].map(([v,l],i)=><View key={l} style={[s.stat, i>0&&s.divider]}><Text style={s.statValue}>{v}</Text><Text style={s.statLabel}>{l}</Text></View>)}</View>
       </View>
-      <Pressable style={s.eye} onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={19} color="#111"/> : <EyeOff size={19} color="#111"/>}</Pressable>
     </View>
     <View style={s.requests}>
       <View style={s.headingRow}><Text style={s.heading}>Solicitações de corridas</Text><Pressable style={s.listSign} onPress={() => setAll(!all)} accessibilityLabel="Abrir lista completa"><List size={22} color="#111" strokeWidth={2.5}/></Pressable></View>
       {all ? <ScrollView style={s.allList}>{[1,2,3].map(n=><Pressable key={n} style={s.listItem} onPress={()=>setAll(false)}><Text style={s.reqPrice}>R$ {n === 1 ? "18,90" : "12,50"}</Text><Text style={s.detail}>Praça da República → Nazaré  ·  {n*2+2},8 km  ·  {n*8+10} min</Text></Pressable>)}</ScrollView> : <View style={s.request} {...responder.panHandlers}>
         {!accepted ? <><View style={s.popular}><Text style={s.popularText}>★ Popular</Text></View><View style={s.detailsRow}><View style={s.routeInfo}><Text style={s.reqPrice}>R$ 18,90</Text><View style={s.placeLine}><View style={s.startDot}/><Text style={s.place}>Praça da República</Text></View><View style={s.placeLine}><View style={s.endDot}/><Text style={s.place}>Nazaré</Text></View></View><View style={s.tripInfo}><View style={s.tripLine}><MapPin size={17} color="#111"/><Text style={s.detail}>Belém</Text></View><View style={s.tripLine}><Navigation size={17} color="#111"/><Text style={s.detail}>6,8 km</Text></View><View style={s.tripLine}><Clock3 size={17} color="#111"/><Text style={s.detail}>18 min</Text></View></View></View><View style={s.actions}><Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable><Pressable style={s.reject} onPress={()=>{refuse();Alert.alert("Solicitação recusada");}}><Text style={s.actionText}>Recusar</Text></Pressable></View></> : <View style={s.accepted}><Text style={s.reqPrice}>Corrida aceita</Text><Text style={s.detail}>Praça da República → Nazaré</Text><Pressable style={s.reject} onPress={refuse}><Text style={s.actionText}>Voltar às solicitações</Text></Pressable></View>}
       </View>}
-      {!all && <View style={s.swipeHint}><ChevronLeft size={17} color="#888"/><ChevronLeft size={17} color="#888"/><Text style={s.hint}>Deslize para recusar</Text><ChevronRight size={17} color="#888"/><ChevronRight size={17} color="#888"/></View>}
     </View>
   </View>;
 }

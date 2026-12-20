@@ -1,9 +1,9 @@
 import { Tabs } from "expo-router";
-import { Home, CarFront, ChartNoAxesColumnIncreasing, Settings } from "lucide-react-native";
+import { Home, CarFront, ChartNoAxesColumnIncreasing, CircleHelp } from "lucide-react-native";
 import { View, Text, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const items = [{ name: "index", title: "Início", Icon: Home }, { name: "corridas", title: "Corridas", Icon: CarFront }, { name: "ganhos", title: "Ganhos", Icon: ChartNoAxesColumnIncreasing }, { name: "gestao", title: "Gestão", Icon: Settings }];
+const items = [{ name: "index", title: "Início", Icon: Home }, { name: "corridas", title: "Corridas", Icon: CarFront }, { name: "ganhos", title: "Gestão", Icon: ChartNoAxesColumnIncreasing }, { name: "gestao", title: "Ajuda", Icon: CircleHelp }];
 export default function TabLayout() {
   const inset = useSafeAreaInsets();
   return <Tabs screenOptions={{ headerShown: false, tabBarShowLabel: false, tabBarStyle: { height: 59 + Math.max(inset.bottom, 8), paddingBottom: Math.max(inset.bottom, 8), paddingTop: 3, backgroundColor: "#F5F5F3", borderTopColor: "#BDBDBD", elevation: 0 } }}>
