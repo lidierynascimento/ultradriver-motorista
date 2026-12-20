@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker } from "react-native-maps";
-import { Eye, EyeOff, List, Clock3, Navigation, Coins, X } from "lucide-react-native";
+import { Eye, EyeOff, List, Clock3, Navigation, Coins, Wallet, TrendingUp, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rideRequests, useDriverStore } from "../../src/store";
@@ -9,17 +9,17 @@ import { brl, summarize, useManagement } from "../../src/management";
 
 const green = "#C7F20B";
 
-function earningsPerKm(price: string, distance: string) {
+function rideValues(price: string, distance: string) {
   const amount = Number(price.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", "."));
   const km = Number(distance.replace(/[^\d,.-]/g, "").replace(",", "."));
-  return km > 0 && Number.isFinite(amount)
-    ? `R$ ${(amount / km).toFixed(2).replace(".", ",")}/km`
-    : "—";
+  return { amount: Number.isFinite(amount) ? amount : 0, km: Number.isFinite(km) && km > 0 ? km : 0 };
 }
 export default function Home() {
   const router = useRouter();
   const work = useManagement(s => s.work), expenses = useManagement(s => s.expenses);
   const today = summarize(work, expenses, "Hoje");
+  const vehicle = useManagement(s => s.vehicle);
+  const costPerKm = vehicle.fuelPrice / vehicle.consumption + vehicle.maintenancePerKm + vehicle.fixedMonthly / vehicle.monthlyKm;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   // Match the tab bar height in (tabs)/_layout.tsx, plus a visible gap.
@@ -33,6 +33,9 @@ export default function Home() {
   const refusedIds = useDriverStore(s => s.refusedIds);
   const available = rideRequests.filter(r => !refusedIds.includes(r.id));
   const ride = available.find(r => r.id === selectedId);
+  const values = rideValues(ride?.price ?? "", ride?.distance ?? "");
+  const estimatedCost = Math.round(costPerKm * values.km * 100) / 100;
+  const estimatedProfit = Math.round((values.amount - estimatedCost) * 100) / 100;
   const responder = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy), onPanResponderRelease: (_, g) => { if (g.dx < -70) { refuse(); Alert.alert("Solicitação recusada"); } } }), [refuse]);
   return <View style={s.page}>
     <View style={[s.mapWrap, { height: "48%" }]}>
@@ -54,20 +57,19 @@ export default function Home() {
         {!accepted ? <>
           <View style={s.popular}><Text style={s.popularText}>★ {ride.category}</Text></View>
           <Text style={[s.reqPrice, { marginTop: 6, marginBottom: 10 }]}>{ride.price}</Text>
-          <View style={s.detailsRow}>
-            <View style={s.routeInfo}>
-              <View style={s.placeLine}><View style={s.startDot}/><Text style={s.place}>{ride.origin}</Text></View>
-              <View style={s.routeConnector}/>
-              <View style={s.placeLine}><View style={s.endDot}/><Text style={s.place}>{ride.destination}</Text></View>
-            </View>
-            <View style={s.tripInfo}>
-              <View style={s.tripLine}><Navigation size={17} color="#111"/><Text style={s.detail}>{ride.distance}</Text></View>
-              <View style={s.tripLine}><Clock3 size={17} color="#111"/><Text style={s.detail}>{ride.duration}</Text></View>
-              <View style={s.tripLine} accessibilityLabel={`Ganho por quilômetro: ${earningsPerKm(ride.price, ride.distance)}`}>
-                <Coins size={17} color="#111"/>
-                <Text style={s.detail}>{earningsPerKm(ride.price, ride.distance)}</Text>
-              </View>
-            </View>
+          <View style={s.routeInfo}>
+            <View style={s.placeLine}><View style={s.startDot}/><Text style={s.place}>{ride.origin}</Text></View>
+            <View style={s.routeConnector}/>
+            <View style={s.placeLine}><View style={s.endDot}/><Text style={s.place}>{ride.destination}</Text></View>
+          </View>
+          <View style={s.moduleRow}>
+            <View style={s.module}><Navigation size={17} color="#111"/><Text style={s.moduleLabel}>Distância</Text><Text style={s.moduleValue}>{ride.distance}</Text></View>
+            <View style={s.module}><Clock3 size={17} color="#111"/><Text style={s.moduleLabel}>Tempo</Text><Text style={s.moduleValue}>{ride.duration}</Text></View>
+            <View style={s.module}><Coins size={17} color="#111"/><Text style={s.moduleLabel}>Ganho/km</Text><Text style={s.moduleValue}>{values.km ? brl(values.amount / values.km) : "—"}</Text></View>
+          </View>
+          <View style={s.moduleRow}>
+            <View style={s.module}><Wallet size={17} color="#111"/><Text style={s.moduleLabel}>Despesa estimada</Text><Text style={s.moduleValue}>{brl(estimatedCost)}</Text></View>
+            <View style={[s.module, { backgroundColor: "#F2F8D6", borderColor: "#91AB12" }]}><TrendingUp size={17} color="#648000"/><Text style={s.moduleLabel}>Lucro estimado</Text><Text style={[s.moduleValue, { color: "#648000" }]}>{brl(estimatedProfit)}</Text></View>
           </View>
           <View style={[s.actions, { marginTop: 14 }]}>
             <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
@@ -105,7 +107,12 @@ export default function Home() {
     </Modal>
   </View>;
 }
-const s = StyleSheet.create({ page:{flex:1,backgroundColor:"#F8F8F6"}, mapWrap:{height:"51%",backgroundColor:"#D9E5D8"}, summary:{position:"absolute",top:7,left:9,right:9,minHeight:137,backgroundColor:"#FFF",borderRadius:16,borderWidth:1,borderColor:"#D5D5D5",padding:10,elevation:6,shadowColor:"#000",shadowOpacity:.16,shadowRadius:7,shadowOffset:{width:0,height:3},flexDirection:"row",alignItems:"flex-start"},avatar:{width:62,height:62,borderRadius:31,borderWidth:3,borderColor:green,marginRight:10},identity:{flex:1,borderLeftWidth:1,borderLeftColor:"#D6D6D6",paddingLeft:10},name:{fontSize:17,fontWeight:"800",color:"#111"},caption:{fontSize:13,color:"#111",marginTop:0},money:{fontSize:25,fontWeight:"900",lineHeight:27,color:"#111"},profit:{fontSize:10,color:"#444",fontWeight:"500"},switch:{position:"absolute",right:8,top:7,width:59,height:31,borderWidth:2.5,borderColor:"#111",borderRadius:18,justifyContent:"center",padding:2},switchThumb:{width:21,height:21,borderRadius:11,backgroundColor:"#FFF",borderWidth:1,borderColor:"#111"},switchThumbRight:{alignSelf:"flex-end"},switchThumbLeft:{alignSelf:"flex-start"},stats:{position:"absolute",left:8,right:8,bottom:7,height:37,borderTopWidth:1,borderTopColor:"#E5E5E5",flexDirection:"row",paddingTop:5},stat:{flex:1,alignItems:"center",justifyContent:"center"},divider:{borderLeftWidth:1,borderLeftColor:"#D0D0D0"},statValue:{fontWeight:"800",fontSize:14,color:"#111"},statLabel:{fontSize:11,color:"#111"},eye:{position:"absolute",top:150,left:19,width:30,height:28,backgroundColor:"#FFF",borderRadius:14,alignItems:"center",justifyContent:"center",elevation:3},requests:{flex:1,paddingHorizontal:10,paddingTop:6,paddingBottom:16},headingRow:{height:39,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},heading:{fontSize:21,fontWeight:"900",color:"#111",letterSpacing:-.5},listSign:{width:34,height:31,borderRadius:8,borderWidth:2,backgroundColor:green,alignItems:"center",justifyContent:"center"},request:{borderWidth:2.5,borderColor:"#111",borderRadius:13,backgroundColor:"#FFF",padding:9,minHeight:162},popular:{alignSelf:"flex-start",backgroundColor:green,borderRadius:13,paddingHorizontal:10,paddingVertical:2,marginBottom:3},popularText:{fontSize:13,fontWeight:"800",color:"#111"},detailsRow:{flexDirection:"row",alignItems:"center"},routeInfo:{flex:1,justifyContent:"center",paddingRight:6},routeConnector:{width:2,height:7,backgroundColor:"#111",marginLeft:5},reqPrice:{fontSize:26,fontWeight:"900",color:"#111",lineHeight:31},placeLine:{flexDirection:"row",alignItems:"center",gap:9,height:22},startDot:{width:12,height:12,borderRadius:6,backgroundColor:green,borderWidth:2,borderColor:"#111"},endDot:{width:12,height:12,borderRadius:6,backgroundColor:"#FFF",borderWidth:2,borderColor:"#111"},place:{fontSize:14,fontWeight:"700",color:"#111"},tripInfo:{width:120,borderLeftWidth:1,borderColor:"#DDD",justifyContent:"center",paddingLeft:12,gap:5},tripLine:{flexDirection:"row",alignItems:"center",gap:7},detail:{fontSize:13,color:"#111",fontWeight:"500"},actions:{flexDirection:"row",gap:7,marginTop:7},accept:{flex:1,height:39,backgroundColor:green,borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},reject:{flex:1,height:39,backgroundColor:"#FFF",borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},actionText:{fontSize:17,fontWeight:"900",color:"#111"},accepted:{alignItems:"center",justifyContent:"center",flex:1,gap:8},allList:{borderWidth:2,borderColor:"#111",borderRadius:12,backgroundColor:"white",padding:9},modalBackdrop:{flex:1},modalScrim:{position:"absolute",top:0,right:0,bottom:0,left:0,backgroundColor:"rgba(0,0,0,0.38)"},
+const s = StyleSheet.create({
+  moduleRow: { flexDirection: "row", gap: 7, marginTop: 8 },
+  module: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: "#D4D4D4", borderRadius: 9, padding: 7, gap: 2, backgroundColor: "#FAFAF8" },
+  moduleLabel: { fontSize: 11, color: "#444", fontWeight: "600" },
+  moduleValue: { fontSize: 15, color: "#111", fontWeight: "900" },
+  page:{flex:1,backgroundColor:"#F8F8F6"}, mapWrap:{height:"51%",backgroundColor:"#D9E5D8"}, summary:{position:"absolute",top:7,left:9,right:9,minHeight:137,backgroundColor:"#FFF",borderRadius:16,borderWidth:1,borderColor:"#D5D5D5",padding:10,elevation:6,shadowColor:"#000",shadowOpacity:.16,shadowRadius:7,shadowOffset:{width:0,height:3},flexDirection:"row",alignItems:"flex-start"},avatar:{width:62,height:62,borderRadius:31,borderWidth:3,borderColor:green,marginRight:10},identity:{flex:1,borderLeftWidth:1,borderLeftColor:"#D6D6D6",paddingLeft:10},name:{fontSize:17,fontWeight:"800",color:"#111"},caption:{fontSize:13,color:"#111",marginTop:0},money:{fontSize:25,fontWeight:"900",lineHeight:27,color:"#111"},profit:{fontSize:10,color:"#444",fontWeight:"500"},switch:{position:"absolute",right:8,top:7,width:59,height:31,borderWidth:2.5,borderColor:"#111",borderRadius:18,justifyContent:"center",padding:2},switchThumb:{width:21,height:21,borderRadius:11,backgroundColor:"#FFF",borderWidth:1,borderColor:"#111"},switchThumbRight:{alignSelf:"flex-end"},switchThumbLeft:{alignSelf:"flex-start"},stats:{position:"absolute",left:8,right:8,bottom:7,height:37,borderTopWidth:1,borderTopColor:"#E5E5E5",flexDirection:"row",paddingTop:5},stat:{flex:1,alignItems:"center",justifyContent:"center"},divider:{borderLeftWidth:1,borderLeftColor:"#D0D0D0"},statValue:{fontWeight:"800",fontSize:14,color:"#111"},statLabel:{fontSize:11,color:"#111"},eye:{position:"absolute",top:150,left:19,width:30,height:28,backgroundColor:"#FFF",borderRadius:14,alignItems:"center",justifyContent:"center",elevation:3},requests:{flex:1,paddingHorizontal:10,paddingTop:6,paddingBottom:16},headingRow:{height:39,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},heading:{fontSize:21,fontWeight:"900",color:"#111",letterSpacing:-.5},listSign:{width:34,height:31,borderRadius:8,borderWidth:2,backgroundColor:green,alignItems:"center",justifyContent:"center"},request:{borderWidth:2.5,borderColor:"#111",borderRadius:13,backgroundColor:"#FFF",padding:9,minHeight:162},popular:{alignSelf:"flex-start",backgroundColor:green,borderRadius:13,paddingHorizontal:10,paddingVertical:2,marginBottom:3},popularText:{fontSize:13,fontWeight:"800",color:"#111"},detailsRow:{flexDirection:"row",alignItems:"center"},routeInfo:{flex:1,justifyContent:"center",paddingRight:6},routeConnector:{width:2,height:7,backgroundColor:"#111",marginLeft:5},reqPrice:{fontSize:26,fontWeight:"900",color:"#111",lineHeight:31},placeLine:{flexDirection:"row",alignItems:"center",gap:9,height:22},startDot:{width:12,height:12,borderRadius:6,backgroundColor:green,borderWidth:2,borderColor:"#111"},endDot:{width:12,height:12,borderRadius:6,backgroundColor:"#FFF",borderWidth:2,borderColor:"#111"},place:{fontSize:14,fontWeight:"700",color:"#111"},tripInfo:{width:120,borderLeftWidth:1,borderColor:"#DDD",justifyContent:"center",paddingLeft:12,gap:5},tripLine:{flexDirection:"row",alignItems:"center",gap:7},detail:{fontSize:13,color:"#111",fontWeight:"500"},actions:{flexDirection:"row",gap:7,marginTop:7},accept:{flex:1,height:39,backgroundColor:green,borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},reject:{flex:1,height:39,backgroundColor:"#FFF",borderRadius:10,borderWidth:2.5,borderColor:"#111",alignItems:"center",justifyContent:"center"},actionText:{fontSize:17,fontWeight:"900",color:"#111"},accepted:{alignItems:"center",justifyContent:"center",flex:1,gap:8},allList:{borderWidth:2,borderColor:"#111",borderRadius:12,backgroundColor:"white",padding:9},modalBackdrop:{flex:1},modalScrim:{position:"absolute",top:0,right:0,bottom:0,left:0,backgroundColor:"rgba(0,0,0,0.38)"},
 sheet:{position:"absolute",left:10,right:10,backgroundColor:"#FFF",borderRadius:20,borderWidth:1,borderColor:"#D5D5D5",padding:14},
 sheetHeader:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:8},
 listCard:{minHeight:128,borderWidth:2,borderColor:"#111",borderRadius:13,paddingHorizontal:10,paddingVertical:7,gap:3},
