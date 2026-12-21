@@ -9,7 +9,7 @@
     "android:export": "expo export --platform android"
   },
   "dependencies": {
-    "@clerk/expo": "^3.7.8",
+    "@clerk/expo": "4.18.11",
     "expo": "~58.1.0",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
