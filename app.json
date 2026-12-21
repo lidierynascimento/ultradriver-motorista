@@ -6,8 +6,21 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-router", ["expo-location", { "locationWhenInUsePermission": "Permitir ao Ultra Driver acessar sua localização durante corridas." }]],
-    "android": { "package": "br.com.ultradriver.motorista" },
-    "ios": { "bundleIdentifier": "br.com.ultradriver.motorista" }
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permitir ao Ultra Driver acessar sua localização durante corridas."
+        }
+      ],
+      "@clerk/expo"
+    ],
+    "android": {
+      "package": "br.com.ultradriver.motorista"
+    },
+    "ios": {
+      "bundleIdentifier": "br.com.ultradriver.motorista"
+    }
   }
 }
