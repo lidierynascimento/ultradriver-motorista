@@ -3,12 +3,12 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, Check, MapPin } from "lucide-react-native";
-import { rideRequests, useDriverStore } from "../src/store";
+import { useDriverStore } from "../src/store";
 
 export default function DestinationPage() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const ride = rideRequests.find(r => r.id === id);
+  const ride = useDriverStore(s => s.rides.find(r => r.id === id));
   function back() { if (router.canGoBack()) router.back(); else router.replace("/"); }
   const { online, accepted, selectedId, select, accept, refusedIds, completedIds } = useDriverStore();
   const unavailable = !ride || refusedIds.includes(ride.id) || completedIds.includes(ride.id);
@@ -17,8 +17,7 @@ export default function DestinationPage() {
     if (accepted) { Alert.alert("Corrida em andamento", "Finalize a corrida atual antes de aceitar outra."); return; }
     if (!online) { Alert.alert("Motorista offline", "Fique online para aceitar uma corrida."); return; }
     select(ride.id);
-    accept();
-    router.replace("/");
+    void accept().then(() => router.replace("/"));
   }
   return <SafeAreaView style={s.page}>
     <View style={s.header}>

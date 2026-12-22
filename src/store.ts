@@ -1,33 +1,84 @@
 import { create } from "zustand";
 
-export const rideRequests = [
-  { id: "1", category: "Popular", passengerName: "Ana Martins", passengerAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160", price: "R$ 18,90", origin: "Praça da República", destination: "Nazaré, Belém", destinationAddress: "Av. Nazaré, 1000, Nazaré, Belém - PA", destinationCoordinate: { latitude: -1.4504, longitude: -48.4836 }, distance: "6,8 km", duration: "18 min" },
-  { id: "2", category: "Premium", passengerName: "Pedro Alves", passengerAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=160", price: "R$ 24,50", origin: "Umarizal", destination: "Marco, Belém", destinationAddress: "Av. Almirante Barroso, 2000, Marco, Belém - PA", destinationCoordinate: { latitude: -1.4488, longitude: -48.4648 }, distance: "9,2 km", duration: "24 min" },
-  { id: "3", category: "Popular", passengerName: "Marina Lima", passengerAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160", price: "R$ 16,00", origin: "Batista Campos", destination: "Campina, Belém", destinationAddress: "Av. Presidente Vargas, 500, Campina, Belém - PA", destinationCoordinate: { latitude: -1.4522, longitude: -48.4954 }, distance: "5,1 km", duration: "14 min" },
-  { id: "4", category: "Popular", passengerName: "Lucas Rocha", passengerAvatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=160", price: "R$ 21,30", origin: "São Brás", destination: "Nazaré, Belém", destinationAddress: "Av. Nazaré, 1000, Nazaré, Belém - PA", destinationCoordinate: { latitude: -1.4504, longitude: -48.4836 }, distance: "7,4 km", duration: "20 min" },
-];
-
-type DriverState = {
-  online: boolean; showEarnings: boolean; accepted: boolean;
-  selectedId: string | null; refusedIds: string[]; completedIds: string[];
-  setOnline: (v: boolean) => void; toggleEarnings: () => void;
-  select: (id: string) => void; accept: () => void; refuse: () => void; finish: () => void;
+type Ride = {
+  id: string; category: string; passengerName: string; passengerAvatar: string;
+  price: string; origin: string; destination: string; destinationAddress: string;
+  originCoordinate: { latitude: number; longitude: number }; destinationCoordinate: { latitude: number; longitude: number }; distance: string; duration: string;
+  status: string;
 };
-export const useDriverStore = create<DriverState>((set) => ({
-  online: true, showEarnings: true, accepted: false, selectedId: "1", refusedIds: [], completedIds: [],
-  setOnline: (online) => set({ online }),
-  toggleEarnings: () => set((s) => ({ showEarnings: !s.showEarnings })),
-  select: (selectedId) => set((s) => s.accepted || s.refusedIds.includes(selectedId) || s.completedIds.includes(selectedId) ? s : { selectedId }),
-  accept: () => set((s) => s.online && s.selectedId ? { accepted: true } : s),
-  finish: () => set((s) => {
-    if (!s.accepted || !s.selectedId) return s;
-    const completedIds = [...s.completedIds, s.selectedId];
-    const next = rideRequests.find(r => !s.refusedIds.includes(r.id) && !completedIds.includes(r.id));
-    return { accepted: false, completedIds, selectedId: next?.id ?? null };
+type State = {
+  online: boolean; showEarnings: boolean; accepted: boolean; selectedId: string | null;
+  refusedIds: string[]; completedIds: string[]; rides: Ride[]; error: string;
+  setOnline: (v: boolean) => void; toggleEarnings: () => void; select: (id: string) => void;
+  accept: () => Promise<void>; refuse: () => void; finish: () => Promise<void>;
+};
+let tokenGetter: () => Promise<string | null> = async () => null;
+export function setDriverTokenGetter(fn: typeof tokenGetter) { tokenGetter = fn; }
+const base = (process.env.EXPO_PUBLIC_API_URL || "https://api-backend.ultradriver.com.br").replace(/\/$/, "");
+async function api(path: string, body?: unknown) {
+  const token = await tokenGetter();
+  if (!token) throw new Error("Sessão indisponível.");
+  const res = await fetch(base + path, { method: body === undefined ? "GET" : "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Falha na conexão.");
+  return data;
+}
+const currency = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function ride(r: any): Ride {
+  const origin = r.originAddress ?? r.origin_address;
+  const destination = r.destinationAddress ?? r.destination_address;
+  return { id: r.id, category: ({ ultra: "Popular", premium: "Premium", mulher: "Mulher", pet: "Pet", moto: "Moto", entregas: "Entregas" } as Record<string,string>)[r.category] || r.category,
+    passengerName: r.passengerName || "Passageiro", passengerAvatar: r.passengerAvatar || "",
+    originCoordinate: { latitude: Number(r.originLat ?? r.origin_lat), longitude: Number(r.originLng ?? r.origin_lng) },
+    price: currency(r.priceCents ?? r.price_cents ?? 0), origin, destination, destinationAddress: destination,
+    destinationCoordinate: { latitude: Number(r.destinationLat ?? r.destination_lat), longitude: Number(r.destinationLng ?? r.destination_lng) },
+    distance: ((r.distanceMeters ?? r.distance_meters ?? 0) / 1000).toLocaleString("pt-BR") + " km",
+    duration: Math.ceil((r.durationSeconds ?? r.duration_seconds ?? 0) / 60) + " min", status: r.status };
+}
+export async function refreshDriver() {
+  if (!useDriverStore.getState().online) return;
+  try {
+    await api("/driver/availability", { online: true });
+    const data = await api("/driver/requests");
+    if (!useDriverStore.getState().online) return;
+    const active = data.active ? ride(data.active) : null;
+    const rides = (data.items || []).map(ride) as Ride[];
+    const s = useDriverStore.getState();
+    useDriverStore.setState({ rides: active ? [active, ...rides] : rides, accepted: !!active,
+      selectedId: active?.id ?? (rides.some(r => r.id === s.selectedId) ? s.selectedId : rides.find(r => !s.refusedIds.includes(r.id))?.id ?? null), error: "" });
+  } catch (e) { useDriverStore.setState({ error: e instanceof Error ? e.message : "Falha de conexão." }); }
+}
+export const useDriverStore = create<State>((set, get) => ({
+  online: false, showEarnings: true, accepted: false, selectedId: null, refusedIds: [], completedIds: [], rides: [], error: "",
+  setOnline: (online) => {
+    if (!online && get().accepted) return;
+    set({ online, ...(!online ? { rides: [], selectedId: null } : {}) });
+    if (online) void refreshDriver();
+    else void api("/driver/availability", { online: false }).catch(() => {});
+  },
+  toggleEarnings: () => set(s => ({ showEarnings: !s.showEarnings })),
+  select: selectedId => set({ selectedId }),
+  accept: async () => {
+    const s = get(); if (!s.online || !s.selectedId || s.accepted) return;
+    try { await api("/driver/trips/" + s.selectedId + "/accept", {}); set({ accepted: true }); await refreshDriver(); }
+    catch (e) { set({ error: e instanceof Error ? e.message : "Corrida indisponível." }); await refreshDriver(); }
+  },
+  refuse: () => set(s => {
+    const refusedIds = [...s.refusedIds, ...(s.selectedId ? [s.selectedId] : [])];
+    return { refusedIds, selectedId: s.rides.find(r => !refusedIds.includes(r.id))?.id ?? null };
   }),
-  refuse: () => set((s) => {
-    const refusedIds = s.accepted ? s.refusedIds : [...s.refusedIds, ...(s.selectedId ? [s.selectedId] : [])];
-    const next = rideRequests.find(r => !refusedIds.includes(r.id) && !s.completedIds.includes(r.id));
-    return { accepted: false, refusedIds, selectedId: next?.id ?? null };
-  }),
+  finish: async () => {
+    const s = get(); const r = s.rides.find(x => x.id === s.selectedId); if (!r) return;
+    const status = r.status === "driver_found" ? "driver_en_route" : r.status === "driver_en_route" ? "in_progress" : "completed";
+    try { await api("/driver/trips/" + r.id + "/advance", { status }); await refreshDriver(); }
+    catch (e) { set({ error: e instanceof Error ? e.message : "Falha ao atualizar corrida." }); }
+  },
 }));
+
+export async function getNavigation(id: string, lat: number, lng: number) {
+  return api("/driver/trips/" + id + "/navigation", { lat, lng }) as Promise<{
+    distanceMeters: number; durationSeconds: number; polyline: string;
+  }>;
+}

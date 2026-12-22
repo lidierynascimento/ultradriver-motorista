@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import Svg, { Circle } from "react-native-svg";
 import { Eye, EyeOff, List, Clock3, Navigation, Coins, Wallet, TrendingUp, X, Map as MapIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { rideRequests, useDriverStore } from "../../src/store";
+import { refreshDriver, setDriverTokenGetter, useDriverStore } from "../../src/store";
+import { useAuth } from "@clerk/expo";
+import { useAudioPlayer } from "expo-audio";
+import { AppState, Vibration } from "react-native";
 import { brl, numberBR, summarize, useManagement } from "../../src/management";
 
 const green = "#C7F20B";
@@ -17,6 +20,12 @@ function rideValues(price: string, distance: string) {
 }
 export default function Home() {
   const router = useRouter();
+  const { getToken } = useAuth();
+  const player = useAudioPlayer(require("../../assets/audio/route-ready.wav"));
+  const rides = useDriverStore(s => s.rides);
+  const error = useDriverStore(s => s.error);
+  const lastBip = useRef<string | null>(null);
+  useEffect(() => { setDriverTokenGetter(getToken); }, [getToken]);
   const work = useManagement(s => s.work), expenses = useManagement(s => s.expenses);
   const today = summarize(work, expenses, "Hoje");
   const goal = useManagement(s => s.goal);
@@ -36,8 +45,22 @@ export default function Home() {
   const selectedId = useDriverStore(s => s.selectedId), select = useDriverStore(s => s.select);
   const refusedIds = useDriverStore(s => s.refusedIds), completedIds = useDriverStore(s => s.completedIds);
   const finish = useDriverStore(s => s.finish);
-  const available = rideRequests.filter(r => !refusedIds.includes(r.id) && !completedIds.includes(r.id));
+  const available = rides.filter(r => !refusedIds.includes(r.id) && !completedIds.includes(r.id));
   const ride = available.find(r => r.id === selectedId);
+  useEffect(() => {
+    if (!online) return;
+    const tick = () => { if (AppState.currentState === "active") void refreshDriver(); };
+    tick(); const timer = setInterval(tick, 15000);
+    const sub = AppState.addEventListener("change", state => { if (state === "active") tick(); });
+    return () => { clearInterval(timer); sub.remove(); };
+  }, [online]);
+  useEffect(() => {
+    if (!online || accepted || !ride || lastBip.current === ride.id) return;
+    lastBip.current = ride.id;
+    Vibration.vibrate(200);
+    void player.seekTo(0).then(() => player.play()).catch(() => {});
+  }, [online, accepted, ride?.id, player]);
+  useEffect(() => { if (error) Alert.alert("Corridas", error); }, [error]);
   const values = rideValues(ride?.price ?? "", ride?.distance ?? "");
   const estimatedCost = Math.round(costPerKm * values.km * 100) / 100;
   const estimatedProfit = Math.round((values.amount - estimatedCost) * 100) / 100;
@@ -88,7 +111,7 @@ export default function Home() {
             </View>
           </View>
           <View style={[s.actions, { marginTop: 14 }]}>
-            <Pressable style={s.accept} onPress={accept}><Text style={s.actionText}>Aceitar</Text></Pressable>
+            <Pressable style={s.accept} onPress={() => void accept()}><Text style={s.actionText}>Aceitar</Text></Pressable>
             <Pressable style={s.reject} onPress={() => { refuse(); Alert.alert("Solicitação recusada"); }}><Text style={s.actionText}>Recusar</Text></Pressable>
           </View>
         </> : <View style={s.activeRide}>
@@ -97,7 +120,7 @@ export default function Home() {
             <Text style={s.activePrice}>{ride.price}</Text>
           </View>
           <View style={s.passengerRow}>
-            <Image source={{ uri: ride.passengerAvatar }} style={s.passengerAvatar}/>
+            {ride.passengerAvatar ? <Image source={{ uri: ride.passengerAvatar }} style={s.passengerAvatar}/> : <View style={s.passengerAvatar}/>}
             <View style={{ flex: 1 }}><Text style={s.passengerCaption}>Passageiro</Text><Text style={s.passengerName}>{ride.passengerName}</Text></View>
           </View>
           <View style={s.activeRoute}>
@@ -106,8 +129,8 @@ export default function Home() {
             <View style={s.compactPlace}><View style={s.endDot}/><Text style={s.compactPlaceText}>{ride.destinationAddress}</Text></View>
           </View>
           <View style={s.actions}>
-            <Pressable style={[s.reject, { height: 46 }]} onPress={() => router.push({ pathname: "/destino", params: { id: ride.id } })}><Text style={s.activeButtonText}>Ver destino</Text></Pressable>
-            <Pressable style={[s.accept, { height: 46 }]} onPress={() => Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [{ text: "Cancelar", style: "cancel" }, { text: "Encerrar", onPress: finish }])}><Text style={s.activeButtonText}>Encerrar corrida</Text></Pressable>
+            <Pressable style={[s.reject, { height: 46 }]} onPress={() => router.push({ pathname: "/navegacao", params: { id: ride.id } })}><Text style={s.activeButtonText}>Navegar</Text></Pressable>
+            <Pressable style={[s.accept, { height: 46 }]} onPress={() => ride.status === "in_progress" ? Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [{ text: "Cancelar", style: "cancel" }, { text: "Encerrar", onPress: () => void finish() }]) : void finish()}><Text style={s.activeButtonText}>{ride.status === "driver_found" ? "Ir ao embarque" : ride.status === "driver_en_route" ? "Iniciar corrida" : "Encerrar corrida"}</Text></Pressable>
           </View>
         </View>}
       </View>}
