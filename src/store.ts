@@ -10,7 +10,7 @@ type State = {
   online: boolean; showEarnings: boolean; accepted: boolean; selectedId: string | null;
   refusedIds: string[]; completedIds: string[]; rides: Ride[]; error: string;
   setOnline: (v: boolean) => void; toggleEarnings: () => void; select: (id: string) => void;
-  accept: () => Promise<void>; refuse: () => void; finish: () => Promise<void>;
+  accept: () => Promise<void>; refuse: () => void; finish: () => Promise<boolean>;
 };
 let tokenGetter: () => Promise<string | null> = async () => null;
 export function setDriverTokenGetter(fn: typeof tokenGetter) { tokenGetter = fn; }
@@ -70,10 +70,10 @@ export const useDriverStore = create<State>((set, get) => ({
     return { refusedIds, selectedId: s.rides.find(r => !refusedIds.includes(r.id))?.id ?? null };
   }),
   finish: async () => {
-    const s = get(); const r = s.rides.find(x => x.id === s.selectedId); if (!r) return;
+    const s = get(); const r = s.rides.find(x => x.id === s.selectedId); if (!r) return false;
     const status = r.status === "driver_found" ? "driver_en_route" : r.status === "driver_en_route" ? "in_progress" : "completed";
-    try { await api("/driver/trips/" + r.id + "/advance", { status }); await refreshDriver(); }
-    catch (e) { set({ error: e instanceof Error ? e.message : "Falha ao atualizar corrida." }); }
+    try { await api("/driver/trips/" + r.id + "/advance", { status }); await refreshDriver(); return true; }
+    catch (e) { set({ error: e instanceof Error ? e.message : "Falha ao atualizar corrida." }); return false; }
   },
 }));
 
@@ -81,4 +81,24 @@ export async function getNavigation(id: string, lat: number, lng: number) {
   return api("/driver/trips/" + id + "/navigation", { lat, lng }) as Promise<{
     distanceMeters: number; durationSeconds: number; polyline: string;
   }>;
+}
+
+export async function cancelDriverTrip(id: string, reason: string, detail?: string) {
+  await api("/driver/trips/" + id + "/cancel", { reason, detail });
+  await refreshDriver();
+}
+export function ratePassenger(id: string, rating: number) {
+  return api("/trips/" + id + "/rating", { rating });
+}
+export function getDriverProfile() { return api("/me/roles"); }
+export async function saveDriverVehicle(vehicleModel: string, vehiclePlate: string) {
+  const token = await tokenGetter();
+  if (!token) throw new Error("Sessão indisponível.");
+  const res = await fetch(base + "/me/driver/vehicle", {
+    method: "PATCH", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ vehicleModel, vehiclePlate }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Não foi possível salvar.");
+  return data;
 }

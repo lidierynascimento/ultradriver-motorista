@@ -5,8 +5,9 @@ import Svg, { Circle } from "react-native-svg";
 import { Eye, EyeOff, List, Clock3, Navigation, Coins, Wallet, TrendingUp, X, Map as MapIcon } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { refreshDriver, setDriverTokenGetter, useDriverStore } from "../../src/store";
-import { useAuth } from "@clerk/expo";
+import { cancelDriverTrip, ratePassenger, refreshDriver, setDriverTokenGetter, useDriverStore } from "../../src/store";
+import { useAuth, useUser } from "@clerk/expo";
+import { CancelSheet, RatingSheet } from "../../src/TripFeedback";
 import { useAudioPlayer } from "expo-audio";
 import { AppState, Vibration } from "react-native";
 import { brl, numberBR, summarize, useManagement } from "../../src/management";
@@ -21,6 +22,9 @@ function rideValues(price: string, distance: string) {
 export default function Home() {
   const router = useRouter();
   const { getToken } = useAuth();
+  const { user } = useUser();
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [ratingId, setRatingId] = useState<string | null>(null);
   const player = useAudioPlayer(require("../../assets/audio/route-ready.wav"));
   const rides = useDriverStore(s => s.rides);
   const error = useDriverStore(s => s.error);
@@ -72,8 +76,8 @@ export default function Home() {
         <Marker coordinate={{ latitude: -1.449, longitude: -48.486 }} title="Praça da República"/>
       </MapView>
       <View style={[s.summary, { marginTop: 20 }]}>
-        <Pressable onPress={() => router.push("/conta")} accessibilityLabel="Abrir conta"><Image source={{ uri: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160" }} style={s.avatar}/></Pressable>
-        <View style={s.identity}><Text style={[s.name, { fontSize: 19 }]}>Carlos Silva</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Text style={[s.caption, { fontSize: 14 }]}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={18} color="#111"/> : <EyeOff size={18} color="#111"/>}</Pressable></View><Text style={[s.money, { fontSize: 28, lineHeight: 30 }]}>{show ? brl(today.revenue) : "••••••"}</Text><Text style={[s.profit, { fontSize: 11, color: "#648000", fontWeight: "800" }]}>Lucro {show ? brl(today.profit) : "••••••"}</Text></View>
+        <Pressable onPress={() => router.push("/conta")} accessibilityLabel="Abrir conta"><Image source={{ uri: user?.imageUrl || "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=160" }} style={s.avatar}/></Pressable>
+        <View style={s.identity}><Text style={[s.name, { fontSize: 19 }]}>{user?.fullName || "Motorista"}</Text><View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}><Text style={[s.caption, { fontSize: 14 }]}>Ganhos hoje</Text><Pressable onPress={toggle} accessibilityLabel={show ? "Ocultar ganhos" : "Mostrar ganhos"}>{show ? <Eye size={18} color="#111"/> : <EyeOff size={18} color="#111"/>}</Pressable></View><Text style={[s.money, { fontSize: 28, lineHeight: 30 }]}>{show ? brl(today.revenue) : "••••••"}</Text><Text style={[s.profit, { fontSize: 11, color: "#648000", fontWeight: "800" }]}>Lucro {show ? brl(today.profit) : "••••••"}</Text></View>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: online }} accessibilityLabel="Disponibilidade para corridas" onPress={() => setOnline(!online)} style={[s.switch, { backgroundColor: online ? green : "#C9C9C9" }]}><View style={[s.switchThumb, online ? s.switchThumbRight : s.switchThumbLeft]}/></Pressable>
         <View style={s.stats}>
           <View style={s.stat} accessible accessibilityLabel={show ? "Meta de lucro: " + Math.round(goalPercent) + "% concluída" : "Meta de lucro oculta"}>
@@ -90,7 +94,11 @@ export default function Home() {
       <View style={s.headingRow}><Text style={s.heading}>{accepted ? "Corrida em andamento" : "Solicitações de corridas"}</Text>{!accepted && <Pressable style={s.listSign} onPress={() => setAll(!all)} accessibilityLabel="Abrir lista completa"><List size={22} color="#111" strokeWidth={2.5}/></Pressable>}</View>
       {!ride ? <Text style={s.detail}>Nenhuma solicitação disponível no momento.</Text> : <View style={[s.request, { minHeight: 190, padding: 12, marginTop: 8, marginBottom: 0 }]} {...responder.panHandlers}>
         {!accepted ? <>
-          <View style={s.popular}><Text style={s.popularText}>★ {ride.category}</Text></View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {ride.passengerAvatar ? <Image source={{ uri: ride.passengerAvatar }} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: "#A3CD00" }}/> : null}
+            <View style={s.popular}><Text style={s.popularText}>★ {ride.category}</Text></View>
+            <Text style={s.passengerCaption}>{ride.passengerName}</Text>
+          </View>
           <Text style={[s.reqPrice, { marginTop: 6, marginBottom: 10 }]}>{ride.price}</Text>
           <View style={s.routeMetricsRow}>
             <View style={s.compactRoute}>
@@ -130,11 +138,18 @@ export default function Home() {
           </View>
           <View style={s.actions}>
             <Pressable style={[s.reject, { height: 46 }]} onPress={() => router.push({ pathname: "/navegacao", params: { id: ride.id } })}><Text style={s.activeButtonText}>Navegar</Text></Pressable>
-            <Pressable style={[s.accept, { height: 46 }]} onPress={() => ride.status === "in_progress" ? Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [{ text: "Cancelar", style: "cancel" }, { text: "Encerrar", onPress: () => void finish() }]) : void finish()}><Text style={s.activeButtonText}>{ride.status === "driver_found" ? "Ir ao embarque" : ride.status === "driver_en_route" ? "Iniciar corrida" : "Encerrar corrida"}</Text></Pressable>
+            <Pressable style={[s.accept, { height: 46 }]} onPress={() => ride.status === "in_progress" ? Alert.alert("Encerrar corrida?", "Confirme ao finalizar a viagem.", [
+              { text: "Voltar", style: "cancel" }, { text: "Encerrar", onPress: () => { void finish().then(ok => { if (ok) setRatingId(ride.id); }); } }
+            ]) : void finish()}><Text style={s.activeButtonText}>{ride.status === "driver_found" ? "Ir ao embarque" : ride.status === "driver_en_route" ? "Iniciar corrida" : "Encerrar corrida"}</Text></Pressable>
           </View>
+          <Pressable style={s.reject} onPress={() => setCancelId(ride.id)}><Text style={s.activeButtonText}>Cancelar corrida</Text></Pressable>
         </View>}
       </View>}
     </View>}
+    <CancelSheet visible={!!cancelId} actor="driver" onClose={() => setCancelId(null)}
+      onConfirm={async (reason, detail) => { if (cancelId) await cancelDriverTrip(cancelId, reason, detail); }}/>
+    <RatingSheet visible={!!ratingId} title="Avalie o passageiro" onClose={() => setRatingId(null)}
+      onRate={async n => { if (ratingId) await ratePassenger(ratingId, n); }}/>
     <Modal visible={all && online && !accepted} transparent statusBarTranslucent navigationBarTranslucent animationType="slide" onRequestClose={() => setAll(false)}>
       <View style={s.modalBackdrop}>
         <Pressable style={s.modalScrim} accessibilityLabel="Fechar lista de solicitações" onPress={() => setAll(false)}/>
