@@ -1,17 +1,20 @@
-import React, { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useContext, useRef, useState, createContext } from "react";
+import { Image, findNodeHandle, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const FocusScroll = createContext<(input: React.ComponentRef<typeof TextInput> | null) => void>(() => {});
 type FieldProps = { label: string; value: string; onChange: (v: string) => void; kind?: "email" | "password" | "name" | "code" };
 export function Field({ label, value, onChange, kind = "name" }: FieldProps) {
   const [visible, setVisible] = useState(false);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const scrollToField = useContext(FocusScroll);
   const Icon = kind === "email" ? Mail : kind === "password" ? Lock : User;
   return <View style={s.field}>
     <Text style={s.label}>{label}</Text>
     <View style={s.inputRow}>
       {kind !== "code" && <Icon size={20} color="#111"/>}
-      <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} autoCapitalize={kind === "name" ? "words" : "none"}
+      <TextInput ref={input} onFocus={() => scrollToField(input.current)} accessibilityLabel={label} value={value} onChangeText={onChange} autoCapitalize={kind === "name" ? "words" : "none"}
         keyboardType={kind === "email" ? "email-address" : kind === "code" ? "number-pad" : "default"}
         secureTextEntry={kind === "password" && !visible} placeholder={label} placeholderTextColor="#666"
         autoComplete={kind === "email" ? "email" : kind === "password" ? "current-password" : "off"} style={s.input}/>
@@ -23,15 +26,23 @@ export function AuthForm({ title, subtitle, children, error, busy, action, onAct
   title: string; subtitle: string; children: React.ReactNode; error?: string; busy?: boolean;
   action: string; onAction: () => void; footer: React.ReactNode;
 }) {
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  function reveal(input: React.ComponentRef<typeof TextInput> | null) {
+    const handle = findNodeHandle(input);
+    if (handle) setTimeout(() => {
+      const responder = scroll.current?.getScrollResponder();
+      responder?.scrollResponderScrollNativeHandleToKeyboard(handle, 90, true);
+    }, 300);
+  }
   return <SafeAreaView style={s.page}><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-    <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+    <FocusScroll.Provider value={reveal}><ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
       <Image source={require("../assets/logo-ultradriver.png")} style={s.logo} resizeMode="contain"/>
       <Text style={s.title}>{title}</Text><Text style={s.subtitle}>{subtitle}</Text>
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
       {children}
       <Pressable disabled={busy} onPress={onAction} style={[s.button, busy && { opacity: .6 }]}><Text style={s.buttonText}>{busy ? "Aguarde..." : action}</Text></Pressable>
       <View style={s.footer}>{footer}</View>
-    </ScrollView>
+    </ScrollView></FocusScroll.Provider>
   </KeyboardAvoidingView></SafeAreaView>;
 }
 export function AuthLink({ text, onPress }: { text: string; onPress: () => void }) {
