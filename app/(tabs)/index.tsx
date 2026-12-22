@@ -54,7 +54,7 @@ export default function Home() {
   useEffect(() => {
     if (!online) return;
     const tick = () => { if (AppState.currentState === "active") void refreshDriver(); };
-    tick(); const timer = setInterval(tick, 15000);
+    tick(); const timer = setInterval(tick, 5000);
     const sub = AppState.addEventListener("change", state => { if (state === "active") tick(); });
     return () => { clearInterval(timer); sub.remove(); };
   }, [online]);
@@ -68,7 +68,7 @@ export default function Home() {
   const values = rideValues(ride?.price ?? "", ride?.distance ?? "");
   const estimatedCost = Math.round(costPerKm * values.km * 100) / 100;
   const estimatedProfit = Math.round((values.amount - estimatedCost) * 100) / 100;
-  const responder = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy), onPanResponderRelease: (_, g) => { if (g.dx < -70) { refuse(); Alert.alert("Solicitação recusada"); } } }), [refuse]);
+  const responder = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy), onPanResponderRelease: (_, g) => { if (g.dx < -70) { void refuse(); } } }), [refuse]);
   return <View style={s.page}>
     <View style={[s.mapWrap, { flex: 1, height: undefined }]}>
       <MapView style={StyleSheet.absoluteFill} initialRegion={{ latitude: -1.4558, longitude: -48.4902, latitudeDelta: 0.045, longitudeDelta: 0.045 }} showsCompass={false} toolbarEnabled={false}>
@@ -120,7 +120,7 @@ export default function Home() {
           </View>
           <View style={[s.actions, { marginTop: 14 }]}>
             <Pressable style={s.accept} onPress={() => void accept()}><Text style={s.actionText}>Aceitar</Text></Pressable>
-            <Pressable style={s.reject} onPress={() => { refuse(); Alert.alert("Solicitação recusada"); }}><Text style={s.actionText}>Recusar</Text></Pressable>
+            <Pressable style={s.reject} onPress={() => void refuse()}><Text style={s.actionText}>Recusar</Text></Pressable>
           </View>
         </> : <View style={s.activeRide}>
           <View style={s.activeHeader}>
