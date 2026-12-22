@@ -10,7 +10,7 @@ type State = {
   online: boolean; showEarnings: boolean; accepted: boolean; selectedId: string | null;
   refusedIds: string[]; completedIds: string[]; rides: Ride[]; error: string;
   setOnline: (v: boolean) => void; toggleEarnings: () => void; select: (id: string) => void;
-  accept: () => Promise<void>; refuse: () => void; finish: () => Promise<boolean>;
+  accept: () => Promise<void>; refuse: () => Promise<boolean>; finish: () => Promise<boolean>;
 };
 let tokenGetter: () => Promise<string | null> = async () => null;
 export function setDriverTokenGetter(fn: typeof tokenGetter) { tokenGetter = fn; }
@@ -37,10 +37,14 @@ function ride(r: any): Ride {
     distance: ((r.distanceMeters ?? r.distance_meters ?? 0) / 1000).toLocaleString("pt-BR") + " km",
     duration: Math.ceil((r.durationSeconds ?? r.duration_seconds ?? 0) / 60) + " min", status: r.status };
 }
+let lastHeartbeat = 0;
 export async function refreshDriver() {
   if (!useDriverStore.getState().online) return;
   try {
-    await api("/driver/availability", { online: true });
+    if (Date.now() - lastHeartbeat > 15000) {
+      await api("/driver/availability", { online: true });
+      lastHeartbeat = Date.now();
+    }
     const data = await api("/driver/requests");
     if (!useDriverStore.getState().online) return;
     const active = data.active ? ride(data.active) : null;
@@ -55,7 +59,7 @@ export const useDriverStore = create<State>((set, get) => ({
   setOnline: (online) => {
     if (!online && get().accepted) return;
     set({ online, ...(!online ? { rides: [], selectedId: null } : {}) });
-    if (online) void refreshDriver();
+    if (online) { lastHeartbeat = 0; void refreshDriver(); }
     else void api("/driver/availability", { online: false }).catch(() => {});
   },
   toggleEarnings: () => set(s => ({ showEarnings: !s.showEarnings })),
@@ -65,10 +69,23 @@ export const useDriverStore = create<State>((set, get) => ({
     try { await api("/driver/trips/" + s.selectedId + "/accept", {}); set({ accepted: true }); await refreshDriver(); }
     catch (e) { set({ error: e instanceof Error ? e.message : "Corrida indisponível." }); await refreshDriver(); }
   },
-  refuse: () => set(s => {
-    const refusedIds = [...s.refusedIds, ...(s.selectedId ? [s.selectedId] : [])];
-    return { refusedIds, selectedId: s.rides.find(r => !refusedIds.includes(r.id))?.id ?? null };
-  }),
+  refuse: async () => {
+    const id = get().selectedId;
+    if (!id) return false;
+    try {
+      await api("/driver/trips/" + id + "/reject", {});
+      set(s => {
+        const refusedIds = [...s.refusedIds, id];
+        return { refusedIds, rides: s.rides.filter(r => r.id !== id), selectedId: null };
+      });
+      await refreshDriver();
+      return true;
+    } catch (e) {
+      await refreshDriver();
+      set({ error: e instanceof Error ? e.message : "Não foi possível recusar." });
+      return false;
+    }
+  },
   finish: async () => {
     const s = get(); const r = s.rides.find(x => x.id === s.selectedId); if (!r) return false;
     const status = r.status === "driver_found" ? "driver_en_route" : r.status === "driver_en_route" ? "in_progress" : "completed";
