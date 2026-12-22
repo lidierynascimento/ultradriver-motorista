@@ -75,8 +75,7 @@ export const useDriverStore = create<State>((set, get) => ({
     try {
       await api("/driver/trips/" + id + "/reject", {});
       set(s => {
-        const refusedIds = [...s.refusedIds, id];
-        return { refusedIds, rides: s.rides.filter(r => r.id !== id), selectedId: null };
+        return { rides: s.rides.filter(r => r.id !== id), selectedId: null };
       });
       await refreshDriver();
       return true;
