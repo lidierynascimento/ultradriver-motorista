@@ -1,3 +1,5 @@
+import { AppContentFeed } from "../../src/AppContentFeed";
+import { useCallback } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import MapView, { Marker } from "react-native-maps";
@@ -21,7 +23,15 @@ function rideValues(price: string, distance: string) {
 }
 export default function Home() {
   const router = useRouter();
-  const { getToken } = useAuth();
+  const { getToken, isSignedIn } = useAuth();
+  const loadAppContent = useCallback(async () => {
+    const token = await getToken();
+    if (!token) return { data: [] };
+    const base = (process.env.EXPO_PUBLIC_API_URL || "https://api-backend.ultradriver.com.br").replace(/\/$/, "");
+    const response = await fetch(base + "/app/content?audience=driver", { headers: { Authorization: "Bearer " + token } });
+    if (!response.ok) throw new Error("Falha ao carregar novidades.");
+    return response.json();
+  }, [getToken]);
   const { user } = useUser();
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [ratingId, setRatingId] = useState<string | null>(null);
@@ -89,6 +99,7 @@ export default function Home() {
           )}
         </View>
       </View>
+      {isSignedIn && <View style={{ position: "absolute", bottom: 12, left: 12 }}><AppContentFeed load={loadAppContent} compact /></View>}
     </View>
     {(online || accepted) && <View style={s.requests}>
       <View style={s.headingRow}><Text style={s.heading}>{accepted ? "Corrida em andamento" : "Solicitações de corridas"}</Text>{!accepted && <Pressable style={s.listSign} onPress={() => setAll(!all)} accessibilityLabel="Abrir lista completa"><List size={22} color="#111" strokeWidth={2.5}/></Pressable>}</View>
